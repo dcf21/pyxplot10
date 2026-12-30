@@ -2813,10 +2813,9 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                                     break;
                                 }
                             }
-                            for (k = 0; ((SIprefixes_abbrev[l][k] != '\0') && (SIprefixes_abbrev[l][k] == unit[k]));
-                                 k++);
+                            k = ppl_unitPrefixCmp(unit, l);
                             // Compare the rest of the name with the unit's abbreviation
-                            if (SIprefixes_abbrev[l][k] == '\0') {
+                            if (k > 0) {
                                 // A match
                                 if ((m = ppl_unitNameCmp(unit + k, c->unit_database[j].nameAp, 1)) != 0) {
                                     p = 1;

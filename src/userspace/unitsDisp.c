@@ -728,6 +728,60 @@ int ppl_unitNameCmp(const char *in, const char *unit, const unsigned char caseSe
     return 0;
 }
 
+//! ppl_unitMicroSign - Test whether a string begins with a utf8 symbol for the SI prefix micro: either the micro sign
+//! (U+00B5) or the Greek letter mu (U+03BC), which look the same
+//! \param [in] in - The string to test
+//! \return The length of the symbol in bytes, or zero if the string does not begin with one
+
+int ppl_unitMicroSign(const char *in) {
+    return ((strncmp(in, "\xC2\xB5", 2) == 0) || (strncmp(in, "\xCE\xBC", 2) == 0)) ? 2 : 0;
+}
+
+//! ppl_unitMicroToAscii - Copy a string, replacing each utf8 symbol for the SI prefix micro with the letter u
+//! \param [in] in - The string to copy
+//! \return The copy, which the caller should free, or NULL if memory could not be allocated
+
+char *ppl_unitMicroToAscii(const char *in) {
+    char *out = (char *) malloc(strlen(in) + 1);
+    int i = 0, j = 0;
+    if (out == NULL) return NULL;
+    while (in[i] != '\0') {
+        const int micro = ppl_unitMicroSign(in + i);
+        out[j++] = (micro > 0) ? 'u' : in[i];
+        i += (micro > 0) ? micro : 1;
+    }
+    out[j] = '\0';
+    return out;
+}
+
+//! ppl_unitMicroOffset - Convert a position in the output of <ppl_unitMicroToAscii> into a position in its input
+//! \param [in] in - The string which was passed to <ppl_unitMicroToAscii>
+//! \param [in] offset - The position in the output, in bytes. Negative values are returned unchanged.
+//! \return The corresponding position in <in>, in bytes
+
+int ppl_unitMicroOffset(const char *in, const int offset) {
+    int i = 0;
+    if (offset < 0) return offset;
+    for (int j = 0; (j < offset) && (in[i] != '\0'); j++) {
+        const int micro = ppl_unitMicroSign(in + i);
+        i += (micro > 0) ? micro : 1;
+    }
+    return i;
+}
+
+//! ppl_unitPrefixCmp - Test whether a string begins with an abbreviated SI prefix, such as k. As well as u, the prefix
+//! micro may be written as µ.
+//! \param [in] in - The string to test
+//! \param [in] prefix - The number of the prefix, as an index into <SIprefixes_abbrev>
+//! \return The length of the prefix in bytes if it matches, or zero otherwise
+
+int ppl_unitPrefixCmp(const char *in, const int prefix) {
+    const char *name = SIprefixes_abbrev[prefix];
+    const size_t length = strlen(name);
+    if ((length > 0) && (strncmp(in, name, length) == 0)) return (int) length;
+    return (strcmp(name, "u") == 0) ? ppl_unitMicroSign(in) : 0;
+}
+
 //! ppl_unitsStringEvaluate - Evaluate a string describing a physical unit, such as "m/s**2", into a quantity
 //! \param [in] c - The Pyxplot context
 //! \param [in] in - The string to evaluate
@@ -821,9 +875,9 @@ void ppl_unitsStringEvaluate(const ppl_context *c, const char *in, pplObj *out, 
                             break;
                         }
                     }
-                    for (k = 0; ((SIprefixes_abbrev[l][k] != '\0') && (SIprefixes_abbrev[l][k] == in[i + k])); k++);
+                    k = ppl_unitPrefixCmp(in + i, l);
                     // An abbreviated prefix, e.g. k, must be followed by an abbreviated name, e.g. km
-                    if (SIprefixes_abbrev[l][k] == '\0') {
+                    if (k > 0) {
                         // Try the plural and singular abbreviations
                         if ((m = ppl_unitNameCmp(in + i + k, c->unit_database[j].nameAp, 1)) != 0) {
                             p = 1;
@@ -1002,9 +1056,9 @@ void ppl_newPreferredUnit(const ppl_context *c, PreferredUnit **output, const ch
                             break;
                         }
                     }
-                    for (k = 0; ((SIprefixes_abbrev[l][k] != '\0') && (SIprefixes_abbrev[l][k] == instr[i + k])); k++);
+                    k = ppl_unitPrefixCmp(instr + i, l);
                     // An abbreviated prefix, e.g. k, must be followed by an abbreviated name
-                    if (SIprefixes_abbrev[l][k] == '\0') {
+                    if (k > 0) {
                         // Try the plural and singular abbreviations
                         if ((m = ppl_unitNameCmp(instr + i + k, c->unit_database[j].nameAp, 1)) != 0) {
                             p = 1;

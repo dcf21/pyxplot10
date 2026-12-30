@@ -47,6 +47,8 @@
 # %s:variable            Match a word made of alphabetic characters
 # %S:variable            Match a word made of any non-whitespace characters, except quotes
 # %u:variable            Match an expression that evaluates to a number
+# %U:variable            Match the name of a physical unit, which may begin with the prefix µ, e.g. km or µm
+# %W:variable            Match an expression made of physical units, whose names may begin with µ, e.g. µW/Hz
 # CODEBLOCK              Match a { }-enclosed block of code
 # DATABLOCK              Match one datablock for every filename of '--'
 
@@ -174,7 +176,7 @@ set@2:directive { item@1 %d:editno } textvalign@5:set_option = < top@1:top | cen
 set@2:directive                      timezone@3:set_option = %q:timezone
 set@2:directive { item@1 %d:editno } title@2:set_option = < %q:title > { %p:offset }
 set@2:directive { item@1 %d:editno } trange@2:set_option = { [@n:range { %u:min } < :@n | to@n > { %u:max } ]@n } { reverse@1:reverse }
-set@2:directive                      unit@1:set_option = ( angle@1 < dimensionless@1:angle:on | nodimensionless@1:angle:off > ~ display@1 ( < abbreviated@1:abbrev:on | noabbreviated@3:abbrev:off | full@1:abbrev:off | nofull@3:abbrev:on > ~ < prefix@1:prefix:on | noprefix@3:prefix:off > ) ~ scheme@1 < si@2:scheme:SI | cgs@1:scheme:CGS | ancient@1:scheme:ANCIENT | imperial@1:scheme:IMPERIAL | uscustomary@1:scheme:USCustomary | planck@1:scheme:PLANCK | natural@1:scheme:PLANCK > ~ [ of@1 %s:quantity %v:unit ]:preferred_units, ~ preferred@2 %e:preferred_unit ~ nopreferred@3 %e:unpreferred_unit )
+set@2:directive                      unit@1:set_option = ( angle@1 < dimensionless@1:angle:on | nodimensionless@1:angle:off > ~ display@1 ( < abbreviated@1:abbrev:on | noabbreviated@3:abbrev:off | full@1:abbrev:off | nofull@3:abbrev:on > ~ < prefix@1:prefix:on | noprefix@3:prefix:off > ) ~ scheme@1 < si@2:scheme:SI | cgs@1:scheme:CGS | ancient@1:scheme:ANCIENT | imperial@1:scheme:IMPERIAL | uscustomary@1:scheme:USCustomary | planck@1:scheme:PLANCK | natural@1:scheme:PLANCK > ~ [ of@1 %s:quantity %U:unit ]:preferred_units, ~ preferred@2 %W:preferred_unit ~ nopreferred@3 %W:unpreferred_unit )
 set@2:directive { item@1 %d:editno } urange@2:set_option = { [@n:range { %u:min } < :@n | to@n > { %u:max } ]@n } { reverse@1:reverse }
 set@2:directive { item@1 %d:editno } view@1:set_option = %A:xy_angle { ,@n } %A:yz_angle
 set@2:directive                      viewer@5:set_option = < auto@4:auto_viewer | %r:viewer >

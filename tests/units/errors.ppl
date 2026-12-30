@@ -5,3 +5,7 @@ print 1 * unit(m) < 1 * unit(kg)
 print sin(1 * unit(m))
 print unit(nosuchunit)
 print 2 ** (1 * unit(m))
+print unit(µkg)
+set unit of length µ
+set unit of length µnosuch
+µx = 3

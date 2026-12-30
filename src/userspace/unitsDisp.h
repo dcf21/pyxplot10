@@ -41,6 +41,10 @@ void ppl_udPrefixFix(const ppl_context *c, pplObj *in, unit **UnitList, const do
 char *ppl_printUnit(ppl_context *c, const pplObj *in, double *numberOutReal, double *numberOutImag, int N,
                     int DivAllowed, int typeable);
 int ppl_unitNameCmp(const char *in, const char *unit, const unsigned char caseSensitive);
+int ppl_unitMicroSign(const char *in);
+char *ppl_unitMicroToAscii(const char *in);
+int ppl_unitMicroOffset(const char *in, const int offset);
+int ppl_unitPrefixCmp(const char *in, const int prefix);
 void ppl_unitsStringEvaluate(const ppl_context *c, const char *in, pplObj *out, int *end, int *errpos, char *errText);
 void ppl_newPreferredUnit(const ppl_context *c, PreferredUnit **output, const char *instr, int OutputContext, int *errpos,
                           char *errText);

@@ -12,6 +12,13 @@ assert approx(1 * unit(J), 1 * unit(N * m))
 assert approx(1 * unit(W), 1 * unit(J / s))
 assert approx((10 * unit(m)) / (2 * unit(s)), 5 * unit(m / s))
 
+# The SI prefix micro may be written as u, as the micro sign (U+00B5), or as the Greek letter mu (U+03BC)
+assert approx(1 * unit(um), 1e-6 * unit(m))
+assert approx(1 * unit(µm), 1e-6 * unit(m))
+assert approx(1 * unit(μm), 1e-6 * unit(m))
+assert approx(1 * unit(m/µs**2), 1e12 * unit(m/s**2))
+assert approx(1 * unit(µW*µs), 1e-12 * unit(J))
+
 # Temperature conversions
 assert approx((0 * unit(oC)) / unit(K), 273.15)
 assert approx((32 * unit(oF)) / unit(oC), 0)

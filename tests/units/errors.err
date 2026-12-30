@@ -58,3 +58,36 @@ In piped input, line 7, position 2 below:
    |
 Exponent should be dimensionless, but instead has dimensions of <m>.
 
+
+Unit error:
+
+In piped input, line 8, position 6 below:
+ print unit(µkg)
+In piped input, line 8, position 4 below:
+
+ unit(µkg)
+    /|\
+     |
+No such unit.
+
+
+Syntax error:
+
+In piped input, line 9, position 19 below:
+
+At this point, was expecting a physical unit (unit).
+                    |
+                   \|/
+ set unit of length µ
+
+piped input:10: Error: No such unit as a 'µnosuch'.
+
+Syntax error:
+
+In piped input, line 11, position 0 below:
+
+Unrecognised command.
+ |
+\|/
+ µx = 3
+

@@ -52,6 +52,7 @@
 #include "userspace/context.h"
 #include "userspace/garbageCollector.h"
 #include "userspace/pplObj_fns.h"
+#include "userspace/unitsDisp.h"
 
 //! parseTbAdd - Add an error in the parsing of a command line to the traceback. If the error arose within an
 //! algebraic expression at or after the position of the error, the position within the expression is also recorded.
@@ -699,6 +700,7 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                         case 's':
                         case 'S':
                         case 'r':
+                        case 'U':
                         case 'v': {
                             if (node->matchString[1] == 'r') explen = strlen(line + *linepos);
                             // %s: a word made of letters and underscores
@@ -721,6 +723,16 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                                     status = 0;
                                     goto item_cleanup;
                                 }
+                            } else if (node->matchString[1] == 'U') {
+                                // %U: the name of a unit, which may begin with the SI prefix micro, written as µ
+                                const int micro = ppl_unitMicroSign(line + *linepos);
+                                if (!isalpha(line[*linepos + micro])) {
+                                    status = 0;
+                                    goto item_cleanup;
+                                }
+                                for (explen = micro + 1;
+                                     ((isalnum(line[*linepos + explen])) || (line[*linepos + explen] == '_'));
+                                     explen++);
                             } else if (node->matchString[1] == 'v') {
                                 // %v: a variable name
                                 if (!isalpha(line[*linepos])) {
@@ -817,8 +829,26 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                             // If supplied string did not match a named color, treat it as an expression
                         }
                         default: {
-                            ppl_expCompile(c, srcLineN, srcId, srcFname, line + *linepos, &explen, dollarAllowed,
+                            // Expressions cannot contain µ, so in an expression made of units, use the prefix u instead
+                            char *unitText = NULL;
+                            if (node->matchString[1] == 'W') {
+                                unitText = ppl_unitMicroToAscii(line + *linepos);
+                                // Failure to allocate memory abandons the match
+                                if (unitText == NULL) {
+                                    status = 0;
+                                    goto item_cleanup;
+                                }
+                            }
+                            ppl_expCompile(c, srcLineN, srcId, srcFname,
+                                           (unitText != NULL) ? unitText : (line + *linepos), &explen, dollarAllowed,
                                            equalsAllowed, commaAllowed, &expr, &errPos, &errType, c->errStat.errBuff);
+                            // Convert positions in the modified text back into positions in the line
+                            if (unitText != NULL) {
+                                explen = ppl_unitMicroOffset(line + *linepos, explen);
+                                errPos = ppl_unitMicroOffset(line + *linepos, errPos);
+                                free(unitText);
+                                unitText = NULL;
+                            }
                             // The text could not be compiled as an expression
                             if (errPos >= 0) {
                                 pplExpr_free(expr);
@@ -845,7 +875,8 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                                 pplExpr_free(expr);
                                 expr = NULL;
                             } else if ((node->matchString[1] != 'e') && (node->matchString[1] != 'E') &&
-                                       (node->matchString[1] != 'F') && (node->matchString[1] != 'g')) {
+                                       (node->matchString[1] != 'F') && (node->matchString[1] != 'g') &&
+                                       (node->matchString[1] != 'W')) {
                                 char *t = node->matchString + 1;
                                 if (gotComma || (vectorCount > 0))
                                     t = "D"; // not a vector, rather comma separated distances
@@ -853,7 +884,7 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                                                   s->pl[blockDepth]->stackOffset + node->outStackPos + vectorCount,
                                                   *linepos, t, expr, NULL);
                             } else {
-                                // Expressions of types %e, %E, %F and %g are stored unevaluated, for the command to
+                                // Expressions of types %e, %E, %F, %g and %W are stored unevaluated, for the command to
                                 // evaluate as it needs, e.g. once for each data point. A plot expression of '--'
                                 // introduces a block of inline data, which must be counted.
                                 int isInline = 1;
@@ -994,6 +1025,11 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                             case 'u':
                                 snprintf(s->expectingList + s->eLPos, sizeof(s->expectingList) - s->eLPos,
                                          "a physical quantity%s", varname);
+                                break;
+                            case 'U':
+                            case 'W':
+                                snprintf(s->expectingList + s->eLPos, sizeof(s->expectingList) - s->eLPos,
+                                         "a physical unit%s", varname);
                                 break;
                             case 'v':
                                 snprintf(s->expectingList + s->eLPos, sizeof(s->expectingList) - s->eLPos,

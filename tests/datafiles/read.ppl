@@ -36,3 +36,15 @@ assert approxAbs(b, 2, 1e-6)
 # Interpolation
 interpolate linear g() "squares.dat"
 assert approx(g(2.5), 6.5)
+
+# Units whose names contain the SI prefix micro, written as a utf8 character
+total = 0 * unit(m)
+foreach datum a in "micro.dat" using 1 {
+ total += a
+}
+assert approx(total, 3e-6 * unit(m))
+total = 0 * unit(s)
+foreach datum a in "micro.dat" using 2 {
+ total += a
+}
+assert approx(total, 30e-6 * unit(s))

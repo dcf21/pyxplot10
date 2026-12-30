@@ -12,3 +12,11 @@ print 1 * unit(m)
 set unit scheme si
 set unit of length cm
 print 1 * unit(m)
+set unit of length µm, of time μs
+print 0.005 * unit(m)
+print 0.005 * unit(s)
+set unit of length m
+set unit preferred µW/Hz display full
+print 0.005 * unit(W/Hz)
+set unit nopreferred µW/Hz display abbreviated
+print 0.005 * unit(W/Hz)

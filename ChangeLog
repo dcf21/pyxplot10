@@ -74,6 +74,8 @@
      find() and findAll(), count characters rather than bytes, so that
      multi-byte UTF-8 characters count as one character: "Café".len() is 4.
      The isalpha() and isalnum() methods recognise letters in any alphabet.
+   - The SI prefix micro may be written as µ as well as u, e.g. unit(µm), both
+     in commands and in the headings of data files.
    - An automated test suite has been added: run it with "make test". It
      calls every built-in function and method, and fails if a new one is
      untested.
