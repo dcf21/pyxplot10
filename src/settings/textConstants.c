@@ -3,7 +3,7 @@
 // The code in this file is part of Pyxplot
 // <http://www.pyxplot.org.uk>
 //
-// Copyright (C) 2006-2026 Dominic Ford <coders@pyxplot.org.uk>
+// Copyright (C) 2006-2027 Dominic Ford <coders@pyxplot.org.uk>
 //               2008-2013 Ross Church
 //
 // $Id$
@@ -77,7 +77,7 @@ also provides contact information for bug reports.\n",
  _ __  _   ___  ___ __ | | ___ | |_    Version %s\n\
 | '_ \\| | | \\ \\/ / '_ \\| |/ _ \\| __|   %s\n\
 | |_) | |_| |>  <| |_) | | (_) | |_\n\
-| .__/ \\__, /_/\\_\\ .__/|_|\\___/ \\__|   Copyright (C) 2006-2026 Dominic Ford\n\
+| .__/ \\__, /_/\\_\\ .__/|_|\\___/ \\__|   Copyright (C) 2006-2027 Dominic Ford\n\
 |_|    |___/     |_|                                 2008-2013 Ross Church\n\
 \n\
 For documentation and more information, see <http://www.pyxplot.org.uk>.\n\
