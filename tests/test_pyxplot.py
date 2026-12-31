@@ -45,6 +45,15 @@ Before running, the following files are copied into the temporary directory:
 * Any files in tests/<suite>/data/, e.g. data files for the test scripts to read
 * <name>.pyxplotrc, if it exists, which is copied to .pyxplotrc so that Pyxplot reads it as a configuration file
 
+The examples in the Pyxplot manual are also run as tests, straight from the files which the manual is built from, so a
+new example needs nothing adding here unless it prints something:
+
+* TestManualExamples runs the scripts doc/examples/ex_*.ppl, which draw the manual's figures. Each must draw all the
+  figures it names, in lines of the form title = "ex_...", and Ghostscript must be able to render them.
+* TestManualFragments runs the sessions doc/fragments/*.ppl, whose output is printed in the manual.
+
+Their expected output is in tests/manual/examples/ and tests/manual/fragments/, in the same form as for other tests.
+
 Options for a test may be given in comment lines at the top of its script, in the form "# test: <option>=<value>":
 
 * mode=script (the default) runs the test as "pyxplot <name>.ppl". Pyxplot stops at the first error.
@@ -52,11 +61,12 @@ Options for a test may be given in comment lines at the top of its script, in th
   messages.
 * status=<n> sets the expected exit status, overriding the default described above.
 * timeout=<seconds> sets how long the test may run before it is killed (default 60).
+* display=<name> sets the environment variable DISPLAY, which is otherwise unset. Tests should not use the display.
 
 The environment is made reproducible: HOME points to an empty directory (so the user's own ~/.pyxplotrc is not
 read), the timezone is UTC, and the locale is C. Only the PATH, any sanitizer settings (ASAN_OPTIONS, LSAN_OPTIONS,
-TSAN_OPTIONS and UBSAN_OPTIONS) and OMP_NUM_THREADS are passed through from the environment. Any occurrence of the path of the temporary directory in the output
-is replaced by <TMPDIR>.
+TSAN_OPTIONS and UBSAN_OPTIONS) and OMP_NUM_THREADS are passed through from the environment. Any occurrence of the
+path of the temporary directory in the output is replaced by <TMPDIR>.
 
 The following environment variables control the tests:
 
@@ -75,13 +85,19 @@ import subprocess
 import tempfile
 import unittest
 
-from typing import Callable, Dict, Final, List, NamedTuple, Tuple
+from typing import Callable, Dict, Final, List, NamedTuple, Optional, Tuple
 
 # The directory which holds the tests
 TESTS_DIR: Final[str] = os.path.split(os.path.abspath(__file__))[0]
 
 # Directory of Pyxplot scripts which are copied into the working directory of every test
 LIB_DIR: Final[str] = os.path.join(TESTS_DIR, "lib")
+
+# The directory which holds the Pyxplot manual, whose examples are run as tests
+DOC_DIR: Final[str] = os.path.join(TESTS_DIR, "..", "doc")
+
+# The directory which holds the expected output of the examples in the manual
+MANUAL_DIR: Final[str] = os.path.join(TESTS_DIR, "manual")
 
 # The Pyxplot binary to test
 PYXPLOT: Final[str] = os.path.abspath(os.environ.get("PYXPLOT", os.path.join(TESTS_DIR, "..", "bin", "pyxplot")))
@@ -103,6 +119,7 @@ class TestRun(NamedTuple):
     stderr: str  # What the test wrote to stderr
     status: int  # The exit status of Pyxplot
     work_dir: str  # The temporary directory the test ran in (deleted unless PYXPLOT_TEST_KEEP is set)
+    figures: Dict[str, str]  # For examples in the manual, any errors from rendering each figure, indexed by its name
 
 
 def read_options(script: str) -> Dict[str, str]:
@@ -145,28 +162,21 @@ def read_expected(filename: str) -> str:
         return f.read()
 
 
-def run_script(script: str, options: Dict[str, str]) -> TestRun:
+def populate_test_dir(script: str, work_dir: str) -> str:
     """
-    Run a test script in a fresh temporary directory.
+    Create the working directory for a test script, containing the script and any files it needs.
 
     :param script:
         The filename of the test script
-    :param options:
-        The options for the test, as returned by read_options()
+    :param work_dir:
+        The directory to create
     :return:
-        The outcome of running the script
+        The path of the copy of the script, relative to the working directory
     """
 
     suite_dir: Final[str] = os.path.dirname(script)
     stem: Final[str] = os.path.splitext(os.path.basename(script))[0]
-    keep: Final[bool] = bool(os.environ.get("PYXPLOT_TEST_KEEP"))
 
-    tmp_dir: Final[str] = tempfile.mkdtemp(prefix="pyxplot_test_")
-    work_dir: Final[str] = os.path.join(tmp_dir, "work")
-    home_dir: Final[str] = os.path.join(tmp_dir, "home")
-    os.mkdir(home_dir)
-
-    # Populate the working directory
     data_dir: Final[str] = os.path.join(suite_dir, "data")
     if os.path.isdir(data_dir):
         shutil.copytree(data_dir, work_dir)
@@ -178,9 +188,90 @@ def run_script(script: str, options: Dict[str, str]) -> TestRun:
     rc_file: Final[str] = os.path.join(suite_dir, stem + ".pyxplotrc")
     if os.path.exists(rc_file):
         shutil.copy(rc_file, os.path.join(work_dir, ".pyxplotrc"))
+    return os.path.basename(script)
+
+
+def populate_manual_dir(script: str, work_dir: str) -> str:
+    """
+    Create the working directory for an example from the manual. The examples expect to be run from within the doc
+    directory, so this is a copy of the parts of it that they use.
+
+    :param script:
+        The filename of the example
+    :param work_dir:
+        The directory to create
+    :return:
+        The path of the copy of the example, relative to the working directory
+    """
+
+    subdirectory: Final[str] = os.path.basename(os.path.dirname(script))  # Either "examples" or "fragments"
+
+    os.mkdir(work_dir)
+    shutil.copy(os.path.join(DOC_DIR, ".pyxplotrc"), work_dir)
+    # Leave out the figures and LaTeX files made when the manual was last built
+    shutil.copytree(os.path.join(DOC_DIR, subdirectory), os.path.join(work_dir, subdirectory),
+                    ignore=shutil.ignore_patterns("eps", "tex"))
+    os.makedirs(os.path.join(work_dir, "examples", "eps"))
+    return os.path.join(subdirectory, os.path.basename(script))
+
+
+def render_figures(work_dir: str) -> Dict[str, str]:
+    """
+    Check that Ghostscript can render each of the figures drawn by an example from the manual.
+
+    :param work_dir:
+        The working directory that the example ran in
+    :return:
+        Dictionary of any errors from Ghostscript, which are blank if it succeeded, indexed by the name of the figure
+    """
+
+    figures: Dict[str, str] = {}
+    for filename in sorted(glob.glob(os.path.join(work_dir, "examples", "eps", "*.eps"))):
+        # The nullpage device interprets the whole file, but does not make an image. Transparency is an extension to
+        # PostScript, which Ghostscript only allows if asked.
+        result: subprocess.CompletedProcess = subprocess.run(
+            ["gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dEPSCrop", "-dALLOWPSTRANSPARENCY",
+             "-sDEVICE=nullpage", filename],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=DEFAULT_TIMEOUT)
+        message: str = result.stdout.decode("utf-8", errors="replace").strip()
+        if (result.returncode != 0) and not message:
+            message = "Ghostscript exited with status {:d}".format(result.returncode)
+        if os.path.getsize(filename) == 0:
+            message = "The file is empty"
+        figures[os.path.splitext(os.path.basename(filename))[0]] = message
+    return figures
+
+
+def run_script(script: str, options: Dict[str, str], from_manual: bool = False) -> TestRun:
+    """
+    Run a test script in a fresh temporary directory.
+
+    :param script:
+        The filename of the test script
+    :param options:
+        The options for the test, as returned by read_options()
+    :param from_manual:
+        True if the script is an example from the manual
+    :return:
+        The outcome of running the script
+    """
+
+    keep: Final[bool] = bool(os.environ.get("PYXPLOT_TEST_KEEP"))
+
+    tmp_dir: Final[str] = tempfile.mkdtemp(prefix="pyxplot_test_")
+    work_dir: Final[str] = os.path.join(tmp_dir, "work")
+    home_dir: Final[str] = os.path.join(tmp_dir, "home")
+    os.mkdir(home_dir)
+
+    # Populate the working directory
+    populate: Final[Callable[[str, str], str]] = populate_manual_dir if from_manual else populate_test_dir
+    script_name: Final[str] = populate(script, work_dir)
 
     env: Final[Dict[str, str]] = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": home_dir, "TZ": "UTC",
                                   "LANG": "C", "LC_ALL": "C", "TERM": "dumb"}
+
+    if "display" in options:
+        env["DISPLAY"] = options["display"]
 
     # Settings for sanitizers are passed through, so that the tests can be run against a build of Pyxplot with
     # AddressSanitizer, e.g. with ASAN_OPTIONS=detect_leaks=0:log_path=/tmp/asan. So is the number of threads.
@@ -191,7 +282,6 @@ def run_script(script: str, options: Dict[str, str]) -> TestRun:
     # Run the test. Output is captured in files rather than pipes, since Pyxplot's helper processes inherit its
     # stdout and stderr, and if Pyxplot crashed, they could keep a pipe open indefinitely. Pyxplot is run in its own
     # process group, so that any helper processes left behind after a crash or timeout can be killed.
-    script_name: Final[str] = os.path.basename(script)
     stdout_file: Final[str] = os.path.join(tmp_dir, "stdout")
     stderr_file: Final[str] = os.path.join(tmp_dir, "stderr")
     try:
@@ -220,11 +310,12 @@ def run_script(script: str, options: Dict[str, str]) -> TestRun:
             stdout: str = f.read().decode("utf-8", errors="replace").replace(tmp_dir, "<TMPDIR>")
         with open(stderr_file, "rb") as f:
             stderr: str = f.read().decode("utf-8", errors="replace").replace(tmp_dir, "<TMPDIR>")
+        figures: Final[Dict[str, str]] = render_figures(work_dir) if from_manual else {}
     finally:
         if not keep:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    return TestRun(stdout=stdout, stderr=stderr, status=status, work_dir=work_dir)
+    return TestRun(stdout=stdout, stderr=stderr, status=status, work_dir=work_dir, figures=figures)
 
 
 def kill_process_group(pid: int) -> None:
@@ -243,23 +334,23 @@ def kill_process_group(pid: int) -> None:
         pass
 
 
-def update_expected(script: str, run: TestRun) -> None:
+def update_expected(stem: str, run: TestRun) -> None:
     """
     Overwrite the files of expected output for a test with its actual output. Files for streams with no output are
     removed.
 
-    :param script:
-        The filename of the test script
+    :param stem:
+        The path of the files of expected output, without their extensions
     :param run:
         The outcome of running the test
     :return:
         None
     """
 
-    stem: Final[str] = os.path.splitext(script)[0]
     for extension, actual in ((".out", run.stdout), (".err", run.stderr)):
         filename: str = stem + extension
         if actual:
+            os.makedirs(os.path.dirname(filename), exist_ok=True)
             with open(filename, "w", encoding="utf-8") as f:
                 f.write(actual)
         elif os.path.exists(filename):
@@ -273,33 +364,40 @@ class PyxplotScriptTest(unittest.TestCase):
 
     maxDiff = None  # Always show the full differences between expected and actual output
 
-    def check_script(self, script: str) -> None:
+    def check_script(self, script: str, manual_part: Optional[str] = None) -> None:
         """
         Run a test script, and check that its output and exit status are as expected.
 
         :param script:
             The filename of the test script
+        :param manual_part:
+            For examples from the manual, the subdirectory of the manual which contains them, "examples" or "fragments"
         :return:
             None
         """
+
+        # The expected output of examples from the manual is kept with the other tests, not with the manual
+        stem: Final[str] = (os.path.join(MANUAL_DIR, manual_part, os.path.splitext(os.path.basename(script))[0])
+                            if manual_part else os.path.splitext(script)[0])
 
         if not os.access(PYXPLOT, os.X_OK):
             self.fail("Cannot find the Pyxplot binary <{}>. Run make first.".format(PYXPLOT))
 
         options: Final[Dict[str, str]] = read_options(script)
         try:
-            run: Final[TestRun] = run_script(script=script, options=options)
+            run: Final[TestRun] = run_script(script=script, options=options, from_manual=bool(manual_part))
         except subprocess.TimeoutExpired:
             self.fail("Test timed out after {} seconds.".format(options["timeout"]))
 
         if os.environ.get("PYXPLOT_TEST_UPDATE"):
-            update_expected(script=script, run=run)
+            update_expected(stem=stem, run=run)
             return
 
-        stem: Final[str] = os.path.splitext(script)[0]
         expected_stdout: Final[str] = read_expected(stem + ".out")
         expected_stderr: Final[str] = read_expected(stem + ".err")
-        expected_status: Final[int] = int(options.get("status", "1" if os.path.exists(stem + ".err") else "0"))
+        # Examples in the manual may give warnings, but never errors
+        default_status: Final[str] = "1" if os.path.exists(stem + ".err") and not manual_part else "0"
+        expected_status: Final[int] = int(options.get("status", default_status))
         where: Final[str] = (" (working directory kept in <{}>)".format(run.work_dir)
                              if os.environ.get("PYXPLOT_TEST_KEEP") else "")
 
@@ -310,19 +408,42 @@ class PyxplotScriptTest(unittest.TestCase):
         self.assertEqual(expected_stdout, run.stdout, "Unexpected output to stdout" + where)
         self.assertEqual(expected_status, run.status, "Unexpected exit status" + where)
 
+        # Examples from the manual must draw all of their figures
+        if manual_part:
+            self.assertEqual({name: "" for name in figure_names(script)}, run.figures,
+                             "Unexpected figures, or errors rendering them" + where)
 
-def make_test_method(script: str) -> Callable[[PyxplotScriptTest], None]:
+
+def figure_names(script: str) -> List[str]:
+    """
+    List the names of the figures which an example from the manual draws. Before drawing each one, it sets the variable
+    <title> to the figure's name. The name "null" is used for output which is not a figure.
+
+    :param script:
+        The filename of the example
+    :return:
+        List of the names of the figures
+    """
+
+    with open(script, encoding="utf-8") as f:
+        names: Final[List[str]] = re.findall(r'^\s*title\s*=\s*"([^"]+)"', f.read(), flags=re.MULTILINE)
+    return [name for name in names if name != "null"]
+
+
+def make_test_method(script: str, manual_part: Optional[str] = None) -> Callable[[PyxplotScriptTest], None]:
     """
     Make a test method which runs a single test script.
 
     :param script:
         The filename of the test script
+    :param manual_part:
+        For examples from the manual, the subdirectory of the manual which contains them, "examples" or "fragments"
     :return:
         The test method
     """
 
     def test_method(self: PyxplotScriptTest) -> None:
-        self.check_script(script)
+        self.check_script(script=script, manual_part=manual_part)
 
     test_method.__doc__ = "{}/{}".format(os.path.basename(os.path.dirname(script)), os.path.basename(script))
     return test_method
@@ -348,6 +469,15 @@ def make_test_classes() -> List[Tuple[str, type]]:
         if methods:
             class_name: str = "Test" + "".join(word.capitalize() for word in suite.split("_"))
             classes.append((class_name, type(class_name, (PyxplotScriptTest,), methods)))
+
+    # Add the examples in the manual
+    for manual_part, pattern in (("examples", "ex_*.ppl"), ("fragments", "*.ppl")):
+        methods = {}
+        for script in sorted(glob.glob(os.path.join(DOC_DIR, manual_part, pattern))):
+            stem = os.path.splitext(os.path.basename(script))[0]
+            methods["test_{}".format(stem)] = make_test_method(script=script, manual_part=manual_part)
+        class_name = "TestManual" + manual_part.capitalize()
+        classes.append((class_name, type(class_name, (PyxplotScriptTest,), methods)))
     return classes
 
 

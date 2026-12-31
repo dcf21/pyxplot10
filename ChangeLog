@@ -120,7 +120,12 @@
        each contour of a contour map.
      - The transparency of PNG images was inverted if the invert terminal option
        was used together with transparent.
-     - The fit command only worked for functions of one variable.
+     - The fit command only worked for functions of one variable, and did not
+       accept data from vectors or functions, as described in the manual. If
+       there was no data to fit, it reported the initial values of the
+       variables as the best fit.
+     - Errors in the using expressions of the fft, fit, histogram and
+       interpolate commands were reported as blank messages.
      - The sortby modifier gave incorrect results, or crashed; and vectors of
        data could not be used by commands such as tabulate.
      - Plotting an expression which takes a slice of a list or string, such as
@@ -133,6 +138,7 @@
      - Bitmap images with 16 bits per pixel could not be read if they had the
        longer headers written by modern software.
      - The image command did not accept both a width and a height.
+     - Each plot window that Pyxplot closed left a Ghostscript process running.
    - Objects can now be drawn in colors which are partially transparent. The
      functions rgb(), cmyk(), hsb() and gray() take an optional final argument,
      which is the opacity of the color, e.g. rgb(1,0,0,0.5). PNG images which
@@ -163,7 +169,7 @@
      in commands and in the headings of data files.
    - An automated test suite has been added: run it with "make test". It
      calls every built-in function and method, and fails if a new one is
-     untested.
+     untested. It also runs all of the examples in the manual.
    - When compiled with OpenMP, the plot, tabulate and fit commands evaluate
      functions on all of the computer's cores at once, when this gives the
      same results as evaluating them one at a time: e.g. not when they use

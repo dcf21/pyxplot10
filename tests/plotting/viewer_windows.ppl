@@ -1,0 +1,18 @@
+# test: mode=stdin display=:99
+# Ghostview needs to be started with an additional option to show transparency, so a window which was opened without it
+# must not be used again to display a canvas which needs it. When Pyxplot closes a window, it must also stop the copy of
+# Ghostscript which ghostview launched. The viewer used here is a script which records how it was called.
+set terminal X11_singlewindow
+exec "set viewer %s/gv"%(os.getcwd())
+plot sin(x)
+plot cos(x)  # Uses the same window
+status = os.system("echo transparent canvas >> viewer.log")
+plot sin(x) with lines colour rgb(0,0,1,0.3)
+plot cos(x) with lines colour rgb(0,0,1,0.3)  # Uses the same window
+plot cos(x)  # Also uses the same window
+status = os.system("echo clear >> viewer.log")
+clear
+plot sin(x)
+clear
+status = os.system("sleep 0.5")
+status = os.system("cat viewer.log; for p in $(cat viewer.pids); do kill -0 $p 2>/dev/null && echo still running; done; echo windows opened: $(wc -l < viewer.pids)")

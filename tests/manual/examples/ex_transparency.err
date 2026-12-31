@@ -1,0 +1,1 @@
+file 'examples/ex_transparency.ppl':36: Warning: This canvas uses transparency, which is not part of the postscript language. It will appear opaque in most postscript viewers. To keep the transparency, use another terminal, such as pdf or png.

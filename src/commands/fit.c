@@ -32,6 +32,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <glob.h>
+
 #include <gsl/gsl_deriv.h>
 #include <gsl/gsl_errno.h>
 #include <gsl/gsl_linalg.h>
@@ -614,6 +616,116 @@ static int FitMinimiseIterate(fitComm *commlink, double (*slave)(const gsl_vecto
     return 0;
 }
 
+//! fitUnquotedFilename - Test whether the data supplied to the fit command could be a filename without quotes, i.e. a
+//! single word containing no quotes, and if so, return it. The parser cannot tell such filenames from expressions:
+//! data.dat could also mean an item called dat in a module called data.
+//! \param [in] pl - The compiled command line
+//! \param [in] startPos - The position in the command line of the first of the expressions which supply the data
+//! \param [in] lastPos - The position in the command line of the last of these expressions
+//! \param [in] lastExpr - The last of these expressions
+//! \return - The word, which the caller should free, or NULL if the data cannot be a filename without quotes
+
+static char *fitUnquotedFilename(const parserLine *pl, const int startPos, const int lastPos, const pplExpr *lastExpr) {
+    const char *start = pl->linetxt + startPos;
+    const char *end = pl->linetxt + lastPos + strlen(lastExpr->ascii);
+    int len = 0;
+    while ((start < end) && ((unsigned char) *start <= ' ')) start++;
+    while ((end > start) && ((unsigned char) end[-1] <= ' ')) end--;
+    // The expressions must be written as a single word, which contains no quotes
+    for (len = 0; start + len < end; len++)
+        if (((unsigned char) start[len] <= ' ') || (start[len] == '\'') || (start[len] == '\"')) return NULL;
+    if (len == 0) return NULL;
+    char *out = (char *) malloc(len + 1);
+    if (out == NULL) return NULL;
+    memcpy(out, start, len);
+    out[len] = '\0';
+    return out;
+}
+
+//! fitDataSource - Work out whether the data supplied to the fit command is a filename, or a list of vectors or
+//! functions. Filenames do not need to be in quotes, and so may look like expressions. A word which matches the name
+//! of a file always means that file; otherwise it is taken to be an expression, if it can be evaluated. If the data is a
+//! filename without quotes, it is moved to where ppldata_fromCmd() looks for one.
+//! \param [in] c - The Pyxplot context
+//! \param [in] pl - The compiled command line
+//! \param [in|out] in - The parser output for the command
+//! \param [in] iterDepth - The depth of recursion, used to prevent infinite recursion
+//! \return - The number of columns of data supplied by a list of vectors or functions, or -1 if the data comes from a file
+
+static int fitDataSource(ppl_context *c, const parserLine *pl, const parserOutput *in, const int iterDepth) {
+    pplObj *stk = in->stk;
+    const pplExpr *exprFirst = NULL, *exprLast = NULL;
+    int pos = PARSE_fit_expression_list, startPos = 0, lastPos = 0, Nexprs = 0, Ncols = -1, lastOpAssign;
+
+    // Count the expressions in the linked list on the parser stack
+    while (stk[pos].objType == PPLOBJ_NUM) {
+        pos = (int) round(stk[pos].real);
+        if (pos <= 0) break;
+        exprLast = (const pplExpr *) stk[pos + PARSE_fit_expression_expression_list].auxil;
+        lastPos = in->stkCharPos[pos + PARSE_fit_expression_expression_list];
+        // Remember where the first expression is
+        if (Nexprs == 0) {
+            exprFirst = exprLast;
+            startPos = lastPos;
+        }
+        Nexprs++;
+    }
+    if (Nexprs < 1) return -1; // The parser has already found that this is not an expression, but a filename
+
+    // A word which matches the name of a file means that file
+    char *word = fitUnquotedFilename(pl, startPos, lastPos, exprLast);
+    int isFilename = 0;
+    if (word != NULL) {
+        glob_t globData;
+        if (glob(word, 0, NULL, &globData) == 0) {
+            isFilename = (globData.gl_pathc > 0);
+            globfree(&globData);
+        }
+    }
+
+    // Otherwise, evaluate the first expression to find out what it is. If it is not a vector or a string, it should be a
+    // function of x, so try again with x set to a number, as it will be when the function is sampled.
+    for (int pass = 0; (!isFilename) && (pass < 2); pass++) {
+        const int stkLevelOld = c->stackPtr;
+        pplObj *x = NULL, xOld;
+        if (pass > 0) {
+            ppl_contextGetVarPointer(c, "x", &x, &xOld);
+            pplObjNum(x, x->amMalloced, 1, 0);
+            x->refCount = 1;
+        }
+        const pplObj *first = ppl_expEval(c, (pplExpr *) exprFirst, &lastOpAssign, 0, iterDepth);
+        const int failed = c->errStat.status, errType = c->errStat.errType;
+        const int type = failed ? PPLOBJ_ZOM : first->objType;
+        ppl_stackClean(c, stkLevelOld);
+        ppl_tbClear(c);
+        if (pass > 0) ppl_contextRestoreVarPointer(c, "x", &xOld);
+
+        // Vectors supply one column of data each. An expression which gives a string is a filename in quotes.
+        if (type == PPLOBJ_VEC) Ncols = Nexprs;
+        if ((type == PPLOBJ_VEC) || (type == PPLOBJ_STR)) break;
+        if (pass == 0) continue;
+
+        // Functions supply one column of data each, after a first column which holds x. A single word which refers to
+        // variables which do not exist is a filename, which will be reported as missing. Any other error is reported
+        // when the functions are evaluated again to read the data.
+        if (failed && (word != NULL) && (Nexprs == 1) && ((errType == ERR_NAMESPACE) || (errType == ERR_TYPE)))
+            isFilename = 1;
+        else Ncols = Nexprs + 1;
+    }
+
+    // Move the filename to where the parser puts filenames which cannot be expressions, and discard the expressions
+    if (isFilename) {
+        pplObjZom(&stk[PARSE_fit_expression_list], 0);
+        pplObjStr(&stk[PARSE_fit_filename], 0, 1, word);
+        stk[PARSE_fit_filename].refCount = 1;
+        in->stkCharPos[PARSE_fit_filename] = startPos;
+    } else {
+        free(word);
+        word = NULL;
+    }
+    return Ncols;
+}
+
 //! ppl_directive_fit - Implement the fit command, which fits a function to data by maximum likelihood, and reports
 //! the best-fitting values of the free parameters, their uncertainties and correlations
 //! \param [in] c - The Pyxplot context
@@ -745,8 +857,12 @@ void ppl_directive_fit(ppl_context *c, parserLine *pl, const parserOutput *in, c
     }
 
     // Work out how many columns of data we're going to read
-    if (Nusing != Nargs + 2) NExpect = Nargs + 1;
-    else NExpect = Nargs + 2; // Only expect weights to go with fitting data if using list has exactly the right length
+    // Only expect weights to go with fitting data if the using list has exactly the right length; or, if there is no using
+    // list, if exactly the right number of vectors, or functions, have been supplied
+    {
+        const int Nsupplied = fitDataSource(c, pl, in, iterDepth);
+        NExpect = ((Nusing > 0) ? Nusing : Nsupplied) == (Nargs + 2) ? (Nargs + 2) : (Nargs + 1);
+    }
 
     // Read ranges
     {
@@ -820,6 +936,15 @@ void ppl_directive_fit(ppl_context *c, parserLine *pl, const parserOutput *in, c
             if (inRange) NDataPoints++;
         }
         blk = blk->next;
+    }
+
+    // There must be some data to fit
+    if (NDataPoints < 1) {
+        ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                          "There are no data points to fit, or none within the specified ranges.");
+        ppl_tbAddLine(c, pl, ERR_NUMERICAL, 0, "");
+        ppl_memAlloc_AscendOutOfContext(contextLocalVec);
+        goto cleanup;
     }
 
     // Copy data into a new table and apply the specified ranges to it

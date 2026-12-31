@@ -33,36 +33,18 @@ import os
 import shutil
 import subprocess
 
-from typing import Final, List
+from typing import Final
 
 # The directory into which the example scripts write their figures
 EPS_DIR: Final[str] = "examples/eps"
 
 
-def example_list(testing: bool) -> List[str]:
-    """
-    List the example scripts to run.
-
-    :param testing:
-        If true, list only the examples in examples.testlist, which are used to test Pyxplot
-    :return:
-        List of the filenames of the example scripts, in alphabetical order
-    """
-
-    if testing:
-        with open("examples.testlist") as f:
-            return sorted("examples/{}.ppl".format(item.strip()) for item in f)
-    return sorted(glob.glob("examples/ex_*.ppl"))
-
-
-def make_figures(pyxplot: str, testing: bool) -> None:
+def make_figures(pyxplot: str) -> None:
     """
     Run the example scripts which make the figures in the Pyxplot manual, and convert the figures to PDF format.
 
     :param pyxplot:
         The path of the Pyxplot binary to use
-    :param testing:
-        If true, only run the examples in examples.testlist, and do not convert the figures to PDF format
     :return:
         None
     """
@@ -72,19 +54,18 @@ def make_figures(pyxplot: str, testing: bool) -> None:
     os.mkdir(EPS_DIR)
 
     # Run each of the example scripts
-    for filename in example_list(testing=testing):
+    for filename in sorted(glob.glob("examples/ex_*.ppl")):
         logging.info("Working on example <{}>...".format(os.path.split(filename)[1]))
         if subprocess.run([pyxplot, filename]).returncode != 0:
             raise RuntimeError("pyxplot failed")
 
     # Make PDF versions of all figures
-    if not testing:
-        for eps in sorted(glob.glob(os.path.join(EPS_DIR, "*.eps"))):
-            logging.info("Converting example <{}> to pdf...".format(os.path.split(eps)[1]))
-            pdf: str = eps[:-4] + ".pdf"
-            # Transparency is an extension to PostScript, which Ghostscript only allows if asked
-            subprocess.run(["gs", "-dQUIET", "-dSAFER", "-P-", "-dBATCH", "-dNOPAUSE", "-dEPSCrop",
-                            "-dALLOWPSTRANSPARENCY", "-sDEVICE=pdfwrite", "-sOutputFile={}".format(pdf), eps])
+    for eps in sorted(glob.glob(os.path.join(EPS_DIR, "*.eps"))):
+        logging.info("Converting example <{}> to pdf...".format(os.path.split(eps)[1]))
+        pdf: str = eps[:-4] + ".pdf"
+        # Transparency is an extension to PostScript, which Ghostscript only allows if asked
+        subprocess.run(["gs", "-dQUIET", "-dSAFER", "-P-", "-dBATCH", "-dNOPAUSE", "-dEPSCrop",
+                        "-dALLOWPSTRANSPARENCY", "-sDEVICE=pdfwrite", "-sOutputFile={}".format(pdf), eps])
 
 
 # Do it right away if we're run as a script
@@ -92,8 +73,6 @@ if __name__ == "__main__":
     # Read input parameters
     parser: Final[argparse.ArgumentParser] = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pyxplot', nargs='?', default="../bin/pyxplot", help="The path of the Pyxplot binary to use")
-    parser.add_argument('mode', nargs='?', choices=["test"],
-                        help="Pass 'test' to run only the examples in examples.testlist, without making PDFs")
     args: Final[argparse.Namespace] = parser.parse_args()
 
     # Pyxplot may be given as a path relative to the current directory, which we are about to leave
@@ -107,4 +86,4 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s:%(filename)s:%(message)s",
                         datefmt="%d/%m/%Y %H:%M:%S")
 
-    make_figures(pyxplot=pyxplot_binary, testing=(args.mode == "test"))
+    make_figures(pyxplot=pyxplot_binary)

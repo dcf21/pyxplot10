@@ -1,0 +1,2 @@
+append(x) appends the object x to a list.
+insert(n,x) inserts the object x into a list at position n.

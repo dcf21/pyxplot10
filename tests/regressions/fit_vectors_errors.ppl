@@ -1,0 +1,19 @@
+# test: mode=stdin
+# Errors from fitting vectors and functions, and from fits with no data, which used to report the initial values of the
+# variables as the best fit. Errors in a using expression used to be reported as blank messages by several commands.
+f(x) = p*x+q
+a = vector([1,2,3,4])
+b = vector([5,7,9,11])
+c = vector([1,2,3])
+fit f() a:c via p,q
+fit f() a:nosuch via p,q
+fit f() a:"text" via p,q
+fit f() a via p,q
+fit [20:30] f() a:b via p,q
+fit f() nosuch.dat via p,q
+fit f() nosuch via p,q
+fit f() a:b
+set samples 3
+fit [1:3] f() x using 1:3 via p,q
+histogram h() a using 3
+interpolate linear g() a:b using 1:(1/0)

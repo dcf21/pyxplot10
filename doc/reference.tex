@@ -618,7 +618,7 @@ fit [ { <range> } ] <function name>() [ withouterrors ]
 \end{verbatim}
 
 The \indcmdt{fit} can be used to fit arbitrary functional forms to \datapoint s
-read from files. It can be used to produce best-fit lines for datasets or to
+read from files, or supplied as vectors. It can be used to produce best-fit lines for datasets or to
 determine gradients and other mathematical properties of data by looking at the
 parameters associated with the best-fitting functional form.  The following
 simple example fits a straight line to data in a file called {\tt data.dat}:
@@ -642,6 +642,23 @@ the output from the function is aiming to match.  If an additional column is
 specified, then this is taken to contain the standard error in the value that
 the output from the function is aiming to match, and can be used to weight the
 \datapoint s which are being used to constrain the fit.
+
+Data can also be supplied from a colon-separated list of vectors (see
+Section~\ref{sec:vectorplot}), or of functions, which are sampled in the same
+way as by the {\tt plot} command. If one more vector or function is supplied
+than is needed, it is taken to contain the standard errors. The following
+example fits a straight line to three \datapoint s:
+
+\begin{verbatim}
+x = vector([1,2,3])
+y = vector([5,7,9])
+f(x) = a*x+b
+fit f() x:y via a,b
+\end{verbatim}
+
+\noindent Filenames can be given without quotes, so long as they contain no
+spaces. If a word could be either the name of a file or an expression, it is
+taken to be a filename if a file of that name exists.
 
 As the {\tt fit} command works, it displays statistics including the best-fit
 values of each of the fitting parameters, the uncertainties in each of them,

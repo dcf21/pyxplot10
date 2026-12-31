@@ -495,13 +495,14 @@ void ppldata_UsingConvert(ppl_context *c, pplExpr *input, char **columns_str, pp
         } else if (c->errStat.errMsgExpr[0] != '\0') errt = c->errStat.errMsgExpr;
         else if (c->errStat.errMsgCmd[0] != '\0') errt = c->errStat.errMsgCmd;
         else errt = "Fail occured.";
+        // Clear the error before writing the message, since some commands pass the error buffer itself as errtext
+        ppl_tbClear(c);
         if (prefix)
             ppl_snprintfTrunc(
                     errtext, PPL_MSG_LENGTH,
                     "%s:%ld: Could not evaluate expression <%s>. The error, encountered at character position %d, was: '%s'",
                     filename, file_linenumber, input->ascii, errp, errt);
         else ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "%s", errt);
-        ppl_tbClear(c);
         *status = 1;
     }
 

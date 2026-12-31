@@ -1,0 +1,18 @@
+module {
+  boolean       : <data type: boolean>
+  color         : <data type: color>
+  date          : <data type: date>
+  dictionary    : <data type: dictionary>
+  exception     : <data type: exception>
+  fileHandle    : <data type: fileHandle>
+  function      : <data type: function>
+  instance      : <data type: instance>
+  list          : <data type: list>
+  matrix        : <data type: matrix>
+  module        : <data type: module>
+  null          : <data type: null>
+  number        : <data type: number>
+  string        : <data type: string>
+  type          : <data type: type>
+  vector        : <data type: vector>
+ }

@@ -1,0 +1,88 @@
+# The fit command accepts data from vectors and functions, as the manual has always said. Before, it took anything
+# written after the function's name to be a filename.
+f(x) = p*x+q
+g(x,y) = p*x+q*y
+a = vector([1,2,3,4])
+b = vector([5,7,9,11])
+
+# Check the results of a fit
+subroutine check(pp, qq) {
+ global p, q
+ assert abs(p-pp) < 1e-5
+ assert abs(q-qq) < 1e-5
+ p = 1
+ q = 1
+}
+
+fit f() withouterrors a:b via p,q
+call check(2, 3)
+fit f() withouterrors a : b via p,q
+call check(2, 3)
+fit f() withouterrors vector([1,2,3]):vector([3,5,7]) via p,q
+call check(2, 1)
+
+# Vectors may be called x and y, even though x is also the variable used to sample functions
+x = a
+y = b
+fit f() withouterrors x:y via p,q
+call check(2, 3)
+assert x == a
+
+# A third vector gives the uncertainty in each value. The results are those of a weighted linear regression.
+b2 = vector([5,7,9,20])
+s = vector([0.1,0.1,0.1,5])
+fit f() withouterrors a:b2 via p,q
+call check(4.7, -1.5)
+fit f() withouterrors a:b2:s via p,q
+call check(2.00359664, 2.99400559)
+fit f() withouterrors a:b2:s using 1:2:3 via p,q
+call check(2.00359664, 2.99400559)
+fit f() withouterrors a:b2:s using 1:2 via p,q
+call check(4.7, -1.5)
+
+# Modifiers, ranges, and functions of two variables
+fit f() withouterrors a:s:b using 1:3 via p,q
+call check(2, 3)
+fit f() withouterrors a:b2 select ($1<3.5) via p,q
+call check(2, 3)
+fit [0:3.5] f() withouterrors a:b2 via p,q
+call check(2, 3)
+fit g() withouterrors a:s:(2*a+3*s) via p,q
+call check(2, 3)
+
+# Functions are sampled between the limits given, whatever the value of x beforehand
+fit [1:2] f() withouterrors 3*x+4 via p,q
+call check(3, 4)
+x = 1
+fit [1:2] f() withouterrors 3*x+4 via p,q
+call check(3, 4)
+h(x) = p+q/x
+fit [2:10] h() withouterrors 1/(x-1)-1/(x-1)+2+3/x via p,q
+call check(2, 3)
+
+# Filenames still do not need to be in quotes, even if they look like expressions
+set output "data.dat"
+set samples 5
+tabulate [1:5] 5*x+6
+set output "run-1.dat"
+tabulate [1:5] 6*x+7
+set output "a:b"
+tabulate [1:5] 7*x+8
+fit f() withouterrors data.dat via p,q
+call check(5, 6)
+data = 1
+fit f() withouterrors data.dat using 1:2 via p,q
+call check(5, 6)
+fit f() withouterrors ./data.dat via p,q
+call check(5, 6)
+fit f() withouterrors dat*.dat via p,q
+call check(5, 6)
+fit f() withouterrors run-1.dat via p,q
+call check(6, 7)
+fit f() withouterrors a:b via p,q  # The file takes precedence over the vectors
+call check(7, 8)
+fit f() withouterrors a : b via p,q
+call check(2, 3)
+filename = "data.dat"
+fit f() withouterrors filename via p,q
+call check(5, 6)

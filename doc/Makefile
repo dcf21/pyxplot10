@@ -75,16 +75,3 @@ pyxplot-plain.dvi: $(SOURCES) $(EX_EPSDIR)/timestamp $(EX_TEXDIR)/timestamp $(EX
 	latex pyxplot-plain.tex
 	makeindex pyxplot-plain.idx
 	latex pyxplot-plain.tex
-
-test-examples:
-	python3 makeFigureEps.py $(PYXPLOT) test
-	for item in `cat examples.testlist`; do \
-	   export e=$(EX_EPSDIR)/$${item}.eps; \
-	   ls -l $$e; \
-	   if [ ! -s "$$e" ]; then \
-			echo "$$e has zero length; tests failed"; exit 2; \
-	   fi \
-	done
-
-.PHONY: test-examples
-

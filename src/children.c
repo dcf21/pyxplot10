@@ -69,6 +69,7 @@ static int *
         GhostView_Persists; // A list of X11_persist sessions for which we leave our temporary directory until they quit
 static int *HelperPIDs; // A list of helper processes forked by the main Pyxplot process
 static int GhostView_pid = 0; // pid of any running gv process launched under X11_singlewindow
+static int GhostView_transparency = 0; // True if this gv process was told to turn on Ghostscript's transparency extensions
 static int PyxplotRunning = 1; // Flag which we drop in the CSP when the main process stops running
 
 // Functions to be called from main Pyxplot process
@@ -395,12 +396,16 @@ void pplcsp_processCommand(ppl_context *context, char *in) {
                 } // New word
             } else state = 0;
 
-        // Canvases which use transparency are displayed as pdf files, and others as postscript. If the type of file has
-        // changed, the viewer needs to be restarted, as many do not expect the type of a file to change.
+        // Most viewers display canvases which use transparency as pdf files, and others as postscript. If the type of file
+        // has changed, the viewer needs to be restarted, as many do not expect the type of a file to change. Ghostview
+        // always displays postscript, but can only show transparency if it was started with an additional option. It can
+        // be left running with this option when transparency is not needed.
+        const int transparency = (strstr(in, "-dALLOWPSTRANSPARENCY") != NULL);
         if (GhostView_pid > 1) {
             const char *const oldExtension = strrchr(context->pplcsp_ghostView_fname, '.');
             const char *const newExtension = strrchr(filename, '.');
-            if ((oldExtension != NULL) && (newExtension != NULL) && (strcmp(oldExtension, newExtension) != 0))
+            if (((oldExtension != NULL) && (newExtension != NULL) && (strcmp(oldExtension, newExtension) != 0)) ||
+                (transparency && !GhostView_transparency))
                 pplcsp_killLatestSinglewindow(context);
         }
 
@@ -424,6 +429,7 @@ void pplcsp_processCommand(ppl_context *context, char *in) {
         } else {
             if (DEBUG) ppl_log(&context->errcontext, "Received gv_singlewindow request. Making a new window for it.");
             ppl_snprintfTrunc(context->pplcsp_ghostView_fname, sizeof(context->pplcsp_ghostView_fname), "%s", filename);
+            GhostView_transparency = transparency;
             GhostView_pid = pplcsp_forkNewGv(context, in + 1, GhostViews);
         }
     } else if (in[0] == '1') // gv_multiwindow
@@ -541,6 +547,15 @@ int pplcsp_forkNewGv(ppl_context *context, char *fname, int *gv_list) {
     return 0;
 }
 
+//! pplcsp_killViewer - Close a postscript viewer, and any processes it has launched. Ghostview does not stop the copy of
+//! Ghostscript which draws its pages when it is killed, so this would otherwise be left running.
+//! \param [in] pid - The process ID of the viewer, which is also the ID of its process group
+
+static void pplcsp_killViewer(const int pid) {
+    // If the viewer has only just been forked, it may not be a process group leader yet
+    if (kill(-pid, SIGTERM) != 0) kill(pid, SIGTERM);
+}
+
 //! pplcsp_killAllGvs - Close all of the postscript viewers which the CSP has launched
 //! \param [in] context - The Pyxplot context
 
@@ -550,7 +565,7 @@ void pplcsp_killAllGvs(ppl_context *context) {
     for (int i = 0; i < PTABLE_LISTLEN; i++) {
         const int gv_pid = GhostViews[i];
         if (gv_pid == 0) continue;
-        kill(gv_pid, SIGTERM); // Dulce et decorum est pro patria mori
+        pplcsp_killViewer(gv_pid); // Dulce et decorum est pro patria mori
         if (GhostView_pid == gv_pid) GhostView_pid = 0;
     }
     return;
@@ -570,7 +585,7 @@ void pplcsp_killLatestSinglewindow(ppl_context *context) {
                               GhostView_pid);
             ppl_log(&context->errcontext, msg);
         }
-        kill(GhostView_pid, SIGTERM);
+        pplcsp_killViewer(GhostView_pid);
     } else {
         // Log progress in debugging mode
         if (DEBUG) {
