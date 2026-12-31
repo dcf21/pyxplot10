@@ -26,6 +26,7 @@
      - time.fromCalendar() discarded fractions of a second, and dates lost
        microseconds of precision when converted back to calendar dates.
      - time.now() had a resolution of only one second.
+     - os.getlogin() crashed outside a login session, e.g. in a container.
      - After os.chdir() was given a relative path, os.getcwd() returned it
        unchanged, and Pyxplot returned to the wrong directory after plotting.
      - phy.Bvmax() used an imprecise value of Wien's constant.

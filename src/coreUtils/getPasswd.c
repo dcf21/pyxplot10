@@ -50,6 +50,25 @@ struct passwd *UnixGetPwEntry(const pplerr_context *context) {
     return (ptr);
 }
 
+//! ppl_unixGetLogin - Return the current user's login name. The C library's getlogin() function only works within a
+//! login session, and so not in containers, system services and many automated test systems. Elsewhere, we look up the
+//! user in the password database.
+//! \param [in] context - The error-reporting context
+//! \return The user's login name, stored in a buffer which must not be freed, or "unknown" if it could not be found
+
+char *ppl_unixGetLogin(const pplerr_context *context) {
+    char *login = getlogin();
+    // Outside a login session, look up the name of the user who is running Pyxplot
+    if (login == NULL) {
+        const struct passwd *ptr = UnixGetPwEntry(context);
+        if (ptr != NULL) login = ptr->pw_name;
+    }
+    // If the user has no entry in the password database, see whether the environment names them
+    if (login == NULL) login = getenv("LOGNAME");
+    if (login == NULL) login = "unknown";
+    return login;
+}
+
 //! ppl_unixGetHomeDir - Return the path of the current user's home directory. If the user has no entry in the
 //! password database, a warning is issued and /home/<login name> is guessed.
 //! \param [in] context - The error-reporting context, used to issue warnings and fatal errors
@@ -65,7 +84,7 @@ char *ppl_unixGetHomeDir(pplerr_context *context) {
         failover = malloc(FNAME_LENGTH);
         if (failover == NULL)
             ppl_fatal(context, __FILE__, __LINE__, "Could not find user's entry in output of getpwent()");
-        ppl_snprintfTrunc(failover, FNAME_LENGTH, "/home/%s", getlogin());
+        ppl_snprintfTrunc(failover, FNAME_LENGTH, "/home/%s", ppl_unixGetLogin(context));
         ppl_snprintfTrunc(msg, sizeof(msg),
                           "Could not find user's entry in output of getpwent(). Guessing that home directory is <%s>.",
                           failover);
@@ -100,7 +119,7 @@ char *ppl_unixGetUserHomeDir(const pplerr_context *context, const char *username
 char *ppl_unixGetIRLName(const pplerr_context *context) {
     static char name[FNAME_LENGTH];
     const struct passwd *ptr = UnixGetPwEntry(context);
-    if (ptr == NULL) return getlogin(); // In case of failure, return user's login.
+    if (ptr == NULL) return ppl_unixGetLogin(context); // In case of failure, return user's login.
     snprintf(name, FNAME_LENGTH, "%s", ptr->pw_gecos);
     for (int i = 0; name[i] != '\0'; i++)
         if (name[i] == ',') name[i] = '\0'; // Remove commas from in-real-life name

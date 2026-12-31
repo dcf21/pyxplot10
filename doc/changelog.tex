@@ -45,6 +45,7 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item {\tt time.intervalStr()} gave negative intervals when a format was given.
 \item {\tt time.fromCalendar()} discarded fractions of a second, and dates lost microseconds of precision when converted back to calendar dates.
 \item {\tt time.now()} had a resolution of only one second.
+\item {\tt os.getlogin()} crashed outside a login session, e.g.\ in a container.
 \item After {\tt os.chdir()} was given a relative path, {\tt os.getcwd()} returned it unchanged, and Pyxplot returned to the wrong directory after plotting.
 \item {\tt phy.Bvmax()} used an imprecise value of Wien's constant.
 \item {\tt texify()} produced unbalanced \latexdcf\ for some functions, including {\tt range()} and the hypergeometric functions.

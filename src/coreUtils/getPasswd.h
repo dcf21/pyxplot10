@@ -27,6 +27,7 @@
 #include "coreUtils/errorReport.h"
 
 /* Functions defined in ppl_passwd.c */
+char *ppl_unixGetLogin(const pplerr_context *context);
 char *ppl_unixGetHomeDir(pplerr_context *context);
 char *ppl_unixGetUserHomeDir(pplerr_context *context, char *username);
 char *ppl_unixGetIRLName(const pplerr_context *context);

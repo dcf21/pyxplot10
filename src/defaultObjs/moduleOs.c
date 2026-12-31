@@ -251,7 +251,7 @@ void pplfunc_osGetHost(ppl_context *c, pplObj *in, const int nArgs, int *status,
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
 void pplfunc_osGetLogin(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
-    char *tmp = getlogin();
+    const char *tmp = ppl_unixGetLogin(&c->errcontext);
     char *out = (char *) malloc(strlen(tmp) + 1);
     // Failure to allocate memory is reported as an error
     if (out == NULL) {
