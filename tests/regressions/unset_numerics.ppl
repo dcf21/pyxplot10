@@ -1,0 +1,8 @@
+# Before Pyxplot 0.10.0, "unset numerics complex" produced an internal error
+set numerics complex errors quiet sigfig 4 display latex
+unset numerics complex
+show numerics
+unset numerics errors
+unset numerics sigfig
+unset numerics display
+show numerics

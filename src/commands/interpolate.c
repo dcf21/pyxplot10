@@ -338,17 +338,17 @@ void ppl_directive_interpolate(ppl_context *c, parserLine *pl, parserOutput *in,
             wordexp_t wordExp;
             glob_t globData;
             char escaped[FNAME_LENGTH];
-            // Escape spaces in the filename before passing it to wordexp
-            ppl_strEscapeSpaces(filenameOut, escaped, FNAME_LENGTH);
+            // Escape spaces, and other special characters, in the filename before passing it to wordexp
+            ppl_strEscapeFilename(filenameOut, escaped, FNAME_LENGTH);
             // Expand ~ and environment variables in the filename
             if ((wordexp(escaped, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
-                ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Could not open file '%s'.", escaped);
+                ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Could not open file '%s'.", filenameOut);
                 ppl_tbAddLine(c, pl, ERR_FILE, 0, "");
                 return;
             }
             // Expand wildcards in the filename
             if ((glob(wordExp.we_wordv[0], 0, NULL, &globData) != 0) || (globData.gl_pathc <= 0)) {
-                ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Could not open file '%s'.", escaped);
+                ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Could not open file '%s'.", filenameOut);
                 ppl_tbAddLine(c, pl, ERR_FILE, 0, "");
                 wordfree(&wordExp);
                 return;

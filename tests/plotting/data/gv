@@ -1,10 +1,13 @@
 #!/bin/sh
 # A stand-in for ghostview, used by viewer_windows.ppl. It records the options it was given, and launches a process of
-# its own, as ghostview launches Ghostscript.
+# its own, as ghostview launches Ghostscript. Old versions of ghostview have options with a single hyphen, so configure
+# chooses which style to use; both styles are recorded in the same way.
 cd "$(dirname "$0")" || exit 1
 for arg in "$@"; do
   case "$arg" in
     *.eps) ;;
+    --*) echo "window opened with $arg" >> viewer.log ;;
+    -*) echo "window opened with -$arg" >> viewer.log ;;
     *) echo "window opened with $arg" >> viewer.log ;;
   esac
 done

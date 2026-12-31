@@ -1904,11 +1904,11 @@ static int ppl_getPlotFname(ppl_context *c, const char *in, int wildcardMatchNum
         strcpy(out->filename, in);
         return 0;
     }
-    // Escape spaces in the filename before passing it to wordexp
-    ppl_strEscapeSpaces(in, escaped, FNAME_LENGTH);
+    // Escape spaces, and other special characters, in the filename before passing it to wordexp
+    ppl_strEscapeFilename(in, escaped, FNAME_LENGTH);
     // Expand ~ and environment variables in the filename
     if ((wordexp(escaped, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
-        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", escaped);
+        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", in);
         ppl_error(&c->errcontext, ERR_FILE, -1, -1, msg);
         return 1;
     }
@@ -1918,7 +1918,7 @@ static int ppl_getPlotFname(ppl_context *c, const char *in, int wildcardMatchNum
         if ((glob(wordExp.we_wordv[i], 0, NULL, &globData) != 0) || ((i == 0) && (globData.gl_pathc == 0))) {
             // Report it on the first pass only
             if (wildcardMatchNumber == 0) {
-                ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", escaped);
+                ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", in);
                 ppl_error(&c->errcontext, ERR_FILE, -1, -1, msg);
             }
             return 1;
@@ -1943,7 +1943,7 @@ static int ppl_getPlotFname(ppl_context *c, const char *in, int wildcardMatchNum
     wordfree(&wordExp);
     // Report that no file matched, on the first pass only
     if (wildcardMatchNumber == 0) {
-        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", escaped);
+        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", in);
         ppl_error(&c->errcontext, ERR_FILE, -1, -1, msg);
     }
     return 1;

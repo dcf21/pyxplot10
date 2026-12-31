@@ -1,0 +1,28 @@
+# Before Pyxplot 0.10.0, data points on the boundary between two histogram bins were counted in the lower bin, though the
+# function returned the contents of the upper bin there. A data point on the lowest boundary was not counted at all.
+histogram h() vector(1,2,2,5) binwidth 1
+for x=0.5 to 7 step 0.5
+{
+ print "h(%s)=%s"%(x,h(x))
+}
+
+# All of the data points lie in the same place
+histogram h() vector(5,5,5) binwidth 1
+print h(4.5),h(5),h(5.5),h(6)
+
+# The final bin of a list includes its upper boundary
+histogram h() vector(1,2,3,4,5) bins (1,2,5)
+print h(1),h(2)*3,h(5)*3
+
+# A range limits the bins, even if there is a data point on its upper limit
+histogram [0:4] h() vector(0,1,2,3,4) binwidth 1
+print h(0),h(3),h(4),h(4.5)
+
+# Every data point should be counted once, whatever the rounding errors
+histogram h() vector(0.1,0.2,0.3,0.6,0.7) binwidth 0.1
+total = 0
+for x=-0.05 to 2 step 0.1
+{
+ total = total + h(x)*0.1
+}
+print "%.6f"%(total)

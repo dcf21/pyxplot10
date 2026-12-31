@@ -291,13 +291,13 @@ FILE *ppldata_LaunchCoProcess(ppl_context *c, char *filename, int wildcardMatchN
         wordexp_t wordExp;
         glob_t globData;
         char fName[FNAME_LENGTH];
-        // Escape spaces in the filename before passing it to wordexp
-        ppl_strEscapeSpaces(filename, fName, FNAME_LENGTH);
+        // Escape spaces, and other special characters, in the filename before passing it to wordexp
+        ppl_strEscapeFilename(filename, fName, FNAME_LENGTH);
         if (wildcardMatchNumber < 0) wildcardMatchNumber = 0;
         int C = wildcardMatchNumber;
         // Expand ~ and environment variables in the filename
         if ((wordexp(fName, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
-            ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", fName);
+            ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", filename);
             if (DEBUG) ppl_log(&c->errcontext, errtext);
             return NULL;
         };
@@ -306,7 +306,7 @@ FILE *ppldata_LaunchCoProcess(ppl_context *c, char *filename, int wildcardMatchN
             // Report a word which matches no files
             if ((glob(wordExp.we_wordv[i], 0, NULL, &globData) != 0) || ((i == 0) && (globData.gl_pathc == 0))) {
                 if (wildcardMatchNumber == 0)
-                    ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", fName);
+                    ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", filename);
                 else ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "glob produced zero hits.");
                 if (DEBUG) ppl_log(&c->errcontext, errtext);
                 return NULL;
@@ -334,7 +334,7 @@ FILE *ppldata_LaunchCoProcess(ppl_context *c, char *filename, int wildcardMatchN
         // Report that fewer files matched than the number requested
         if (!done) {
             if (wildcardMatchNumber == 0)
-                ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", fName);
+                ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Could not open file '%s'.", filename);
             else ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "glob produced too few hits.");
             if (DEBUG) ppl_log(&c->errcontext, errtext);
             return NULL;

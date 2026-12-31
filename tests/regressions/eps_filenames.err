@@ -1,0 +1,4 @@
+file 'eps_filenames.ppl':13: Numerical error: Cannot display EPS file 'it's a file.eps' with a width or height of zero.
+file 'eps_filenames.ppl':13: Error: EPS image has been removed from multiplot, because it generated an error.
+file 'eps_filenames.ppl':14: Numerical error: Cannot display EPS file 'it's a file.eps' with a width or height of zero.
+file 'eps_filenames.ppl':14: Error: EPS image has been removed from multiplot, because it generated an error.

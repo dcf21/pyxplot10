@@ -711,7 +711,7 @@ parametric functions, it is generally necessary to stipulate the range of
 values of $t$ over which the function should be sampled. This may be done using
 the \indcmdt{set trange}, as in the example
 \begin{verbatim}
-set trange [unit(0*rad):unit(2*pi*rad)]
+set trange [0*unit(rad):2*pi*unit(rad)]
 \end{verbatim}
 or in the {\tt plot} command itself. By default, values in the range $0\leq
 t\leq1$ are used. Note that the \indcmdt{set trange} differs from other
@@ -1509,7 +1509,8 @@ specifies that the position is to be measured along the $n\,$th horizontal or
 vertical axis -- for example, {\tt axis3}.\indcmd{set arrow} This allows the
 graph to be measured with reference to any arbitrary axis on plots which make
 use of large numbers of parallel axes (see Section~\ref{sec:multiple_axes}).
-The \indcot{page} and \indcot{graph} systems both measure in centimeters from
+The \indcot{page} and \indcot{graph} systems (the former may also be written as
+\indcot{screen}) both measure in centimeters from
 the origin of the graph. In the following example, we use these specifiers, and
 specify coordinates using variables rather than doing so explicitly:
 

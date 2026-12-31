@@ -139,6 +139,27 @@
        longer headers written by modern software.
      - The image command did not accept both a width and a height.
      - Each plot window that Pyxplot closed left a Ghostscript process running.
+     - The histogram command miscounted data values which lay exactly on the
+       boundary between two bins, and ignored any which lay on the lowest
+       boundary, so that histograms of whole numbers were wrong.
+     - When complex arithmetic was enabled, diff_dx() read memory which had
+       been freed. If the function was not differentiable, the dummy variable
+       was not restored to its previous value.
+     - Output could not be written to files with spaces in their names, and
+       files with brackets, quotation marks or other punctuation in their
+       names could not be read or written.
+     - The calcbbox modifier of the eps command did not work if the filename
+       contained spaces.
+     - Images and EPS files with a width or height of zero produced invalid
+       postscript; they are now reported as errors.
+     - "set calendar input islamic", or any other name of the Islamic or Hebrew
+       calendars, changed the calendar used for output as well as for input.
+     - "unset numerics complex" produced an internal error.
+     - The positions of arrows and labels could not be given in the coordinate
+       system "screen", which the manual describes. It is another name for
+       "page".
+     - If Ghostview was not found when Pyxplot was configured, plot windows
+       were given options in a format that newer versions of it do not accept.
    - Objects can now be drawn in colors which are partially transparent. The
      functions rgb(), cmyk(), hsb() and gray() take an optional final argument,
      which is the opacity of the color, e.g. rgb(1,0,0,0.5). PNG images which

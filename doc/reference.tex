@@ -742,9 +742,9 @@ loop would plot the data in the set of files whose names end with {\tt .dat}:
 
 \begin{verbatim}
 plot     # Create blank plot
-foreach file in *.dat
+foreach file in "*.dat"
  {
-  replot file with lines
+  replot "%s"%(file) with lines
  }
 \end{verbatim}
 
@@ -881,7 +881,9 @@ specified. The example
 histogram g() 'input.dat' bins (1, 2, 4)
 \end{verbatim}
 
-\noindent would bin the data into two bins, $x=1\to 2$ and $x=2\to 4$.
+\noindent would bin the data into two bins, $x=1\to 2$ and $x=2\to 4$. A value
+which lies exactly on the boundary between two bins is counted in the upper
+one, except that the final bin includes both of its boundaries.
 
 A range can be supplied immediately following the {\tt histogram} command,
 using the same syntax as in the {\tt plot} and {\tt fit} commands; if such a
@@ -1740,7 +1742,7 @@ set arrow <arrow number>
 
 \noindent where {\tt <system>} may take any of the values
 \newline\noindent
-{\tt ( first | second | screen | graph | axis<number> )}
+{\tt ( first | second | page | screen | graph | axis<number> )}
 \vspace{5mm}
 
 The \indcmdt{set arrow} is used to add arrows to graphs. The example
@@ -1764,8 +1766,8 @@ set arrow 1 from first 0, second 0 to axis3 1, axis4 1
 \noindent The name of the coordinate system to be used precedes the position
 value in that system. The coordinate system {\tt first}, the default, measures
 the graph using the {\tt x}- and {\tt y}-axes. {\tt second} uses the {\tt x2}-
-and {\tt y2}-axes.  {\tt screen} and {\tt graph} both measure in centimeters
-from the origin of the graph.  The syntax {\tt axis<n>} may also be used, to
+and {\tt y2}-axes.  {\tt page} (or {\tt screen}) and {\tt graph} both measure in
+centimeters from the origin of the graph.  The syntax {\tt axis<n>} may also be used, to
 use the $n$th horizontal or vertical axis; for example, {\tt axis3} above.
 
 The {\tt set arrow} command can be followed by the keyword {\tt with} to
@@ -1776,7 +1778,7 @@ to make arrows with no arrow heads, normal arrow heads, or two arrow heads.
 accepted by the {\tt plot} command can also be used here, as in the example:
 
 \begin{verbatim}
-set arrow 2 from first 0, second 2.5 to axis3 0,
+set arrow 2 from first 0, second 2.5 to axis3 0, \
              axis4 2.5 with color blue nohead
 \end{verbatim}
 
@@ -2470,7 +2472,7 @@ set label <label number> <text>
 
 \noindent where {\tt <system>} may take any of the values
 \newline\noindent
-{\tt ( first | second | screen | graph | axis<number> )}
+{\tt ( first | second | page | screen | graph | axis<number> )}
 \vspace{5mm}
 
 The \indcmdt{set label} is used to place text labels on graphs. The example
@@ -2495,8 +2497,8 @@ set label 1 'Hello' first 0, second 0
 \noindent The name of the coordinate system to be used precedes the position
 value in that system. The coordinate system {\tt first}, the default, measures
 the graph using the {\tt x}- and {\tt y}-axes. {\tt second} uses the {\tt x2}-
-and {\tt y2}-axes.  {\tt screen} and {\tt graph} both measure in centimeters
-from the origin of the graph.  The syntax {\tt axis<n>} may also be used, to
+and {\tt y2}-axes.  {\tt page} (or {\tt screen}) and {\tt graph} both measure in
+centimeters from the origin of the graph.  The syntax {\tt axis<n>} may also be used, to
 use the $n\,$th horizontal or vertical axis; for example, {\tt axis3}:
 
 \begin{verbatim}
@@ -3202,7 +3204,7 @@ example, the commands
 
 \begin{verbatim}
 set style data points
-set style function lines linestyle 1
+set style function lines style 1
 \end{verbatim}
 
 \noindent would cause \datafile s to be plotted, by default, using points and
@@ -3512,11 +3514,11 @@ command is used. If universal time is required, {\tt UTC} may be specified as
 the timezone. For example:
 
 \begin{verbatim}
-set timezone Europe/Paris
-set timezone Australia/Perth
-set timezone America/New_York
-set timezone Antarctica/South_Pole
-set timezone UTC
+set timezone "Europe/Paris"
+set timezone "Australia/Perth"
+set timezone "America/New_York"
+set timezone "Antarctica/McMurdo"
+set timezone "UTC"
 \end{verbatim}
 
 Note that it is {\it not} permitted to set a timezone such as {\tt GMT}, {\tt
@@ -3837,7 +3839,7 @@ following command would set the {\tt x}-axis to have an upper limit of 10, but
 does not affect the lower limit; its range remains at its previous setting:
 
 \begin{verbatim}
-set xrange [:10][*:*]
+set xrange [:10]
 \end{verbatim}
 
 The keyword {\tt reverse} is used to indicate that the two limits of an axis

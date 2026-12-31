@@ -501,7 +501,7 @@ foreach#\labvariable\rab#in#(#\labfilename#wildcard\rab#|\\#####################
 
 The foreach command can be used to run a block of commands repeatedly, once for each item in a list. The list of items can be specified in one of two ways. In the first case, a set of filenames or filename wildcards is supplied, and the foreach loop iterates once for each supplied filename, with a string variable set to each filename in succession. For example, the following loop would plot the data in the set of files whose names end with .dat: 
 
-plot#####\##Create#blank#plot\\foreach#file#in#*.dat\\#{\\##replot#file#with#lines\\#}\\
+plot#####\##Create#blank#plot\\foreach#file#in#"*.dat"\\#{\\##replot#"%s"%(file)#with#lines\\#}\\
 
 The second form of the command takes a list of string or numerical values provided explicitly by the user, and the foreach loop iterates once for each value, with a variable set to each value in succession. For example, the following script would plot normal distributions of three different widths: 
 
@@ -553,7 +553,7 @@ would bin data into bins between 0.5 and 2.5, between 2.5 and 4.5, and so forth.
 
 histogram#g()#'input.dat'#bins#(1,#2,#4)\\
 
-would bin the data into two bins, x=1to2 and x=2to4. A range can be supplied immediately following the histogram command, using the same syntax as in the plot and fit commands; if such a range is supplied, only points that fall within that range will be binned. In the same way as in the plot command, the index, every, using and select modifiers can be used to specify which subsets of a data file should be used. Two points about the histogram command are worthy of note. First, although histograms are similar to bar charts, they are not the same. A bar chart conventionally has the height of each bar equal to the number of points that it represents, whereas a histogram is a continuous function in which the area underneath each interval is equal to the number of points within it. Thus, to produce a bar chart using the histogram command, the end result should be multiplied by the bin width used. Second, if the function produced by the histogram command is plotted using the plot command, samples are automatically taken not at evenly spaced intervals along the ordinate axis, but at the centers of each bin. If the boxes plot style is used, the box boundaries are be conveniently drawn to coincide with the bins into which the data were sorted. 
+would bin the data into two bins, x=1to2 and x=2to4. A value which lies exactly on the boundary between two bins is counted in the upper one, except that the final bin includes both of its boundaries. A range can be supplied immediately following the histogram command, using the same syntax as in the plot and fit commands; if such a range is supplied, only points that fall within that range will be binned. In the same way as in the plot command, the index, every, using and select modifiers can be used to specify which subsets of a data file should be used. Two points about the histogram command are worthy of note. First, although histograms are similar to bar charts, they are not the same. A bar chart conventionally has the height of each bar equal to the number of points that it represents, whereas a histogram is a continuous function in which the area underneath each interval is equal to the number of points within it. Thus, to produce a bar chart using the histogram command, the end result should be multiplied by the bin width used. Second, if the function produced by the histogram command is plotted using the plot command, samples are automatically taken not at evenly spaced intervals along the ordinate axis, but at the centers of each bin. If the boxes plot style is used, the box boundaries are be conveniently drawn to coincide with the bins into which the data were sorted. 
 
   </histogram>
   <history>
@@ -897,7 +897,7 @@ set nokey#|#Elephants Set option OFF
 
 set#arrow#\labarrow#number\rab\\##from#[#\labsystem\rab#]#\labx\rab,#[#\labsystem\rab#]#\laby\rab,#[#[#\labsystem\rab#]#\labz\rab#]\\##to###[#\labsystem\rab#]#\labx\rab,#[#\labsystem\rab#]#\laby\rab,#[#[#\labsystem\rab#]#\labz\rab#]\\##[#with#{#\laboption\rab#}#]\\
 
-where \labsystem\rab may take any of the values ( first | second | screen | graph | axis\labnumber\rab )  The set arrow command is used to add arrows to graphs. The example 
+where \labsystem\rab may take any of the values ( first | second | page | screen | graph | axis\labnumber\rab )  The set arrow command is used to add arrows to graphs. The example 
 
 set#arrow#1#from#0,0#to#1,1\\
 
@@ -905,7 +905,7 @@ would draw an arrow between the points (0,0) and (1,1), as measured along the x 
 
 set#arrow#1#from#first#0,#second#0#to#axis3#1,#axis4#1\\
 
-The name of the coordinate system to be used precedes the position value in that system. The coordinate system first, the default, measures the graph using the x- and y-axes. second uses the x2- and y2-axes. screen and graph both measure in centimeters from the origin of the graph. The syntax axis\labn\rab may also be used, to use the nth horizontal or vertical axis; for example, axis3 above. The set arrow command can be followed by the keyword with to specify the style of the arrow. For example, the specifiers nohead, head and twohead, when placed after the keyword with, can be used to make arrows with no arrow heads, normal arrow heads, or two arrow heads. twoway is an alias for twohead. All of the line type modifiers accepted by the plot command can also be used here, as in the example: 
+The name of the coordinate system to be used precedes the position value in that system. The coordinate system first, the default, measures the graph using the x- and y-axes. second uses the x2- and y2-axes. page (or screen) and graph both measure in centimeters from the origin of the graph. The syntax axis\labn\rab may also be used, to use the nth horizontal or vertical axis; for example, axis3 above. The set arrow command can be followed by the keyword with to specify the style of the arrow. For example, the specifiers nohead, head and twohead, when placed after the keyword with, can be used to make arrows with no arrow heads, normal arrow heads, or two arrow heads. twoway is an alias for twohead. All of the line type modifiers accepted by the plot command can also be used here, as in the example: 
 
 set#arrow#2#from#first#0,#second#2.5#to#axis3#0,\\#############axis4#2.5#with#color#blue#nohead\\
 
@@ -1250,7 +1250,7 @@ set#keycolumns#3\\
 
 set#label#\lablabel#number\rab#\labtext\rab\\##[#\labsystem\rab#]#\labx\rab,#[#\labsystem\rab#]#\laby\rab,#[#[#\labsystem\rab#]#\labz\rab#]\\##[#rotate#\labangle\rab#]\\##[#with#{#(#color#\labcolor\rab#|#fontsize#\labsize\rab#)#}#]\\
 
-where \labsystem\rab may take any of the values ( first | second | screen | graph | axis\labnumber\rab )  The set label command is used to place text labels on graphs. The example 
+where \labsystem\rab may take any of the values ( first | second | page | screen | graph | axis\labnumber\rab )  The set label command is used to place text labels on graphs. The example 
 
 set#label#1#'Hello'#0,#0\\
 
@@ -1258,7 +1258,7 @@ would place a label reading `Hello' at the point (0,0) on a graph, as measured a
 
 set#label#1#'Hello'#first#0,#second#0\\
 
-The name of the coordinate system to be used precedes the position value in that system. The coordinate system first, the default, measures the graph using the x- and y-axes. second uses the x2- and y2-axes. screen and graph both measure in centimeters from the origin of the graph. The syntax axis\labn\rab may also be used, to use the n th horizontal or vertical axis; for example, axis3: 
+The name of the coordinate system to be used precedes the position value in that system. The coordinate system first, the default, measures the graph using the x- and y-axes. second uses the x2- and y2-axes. page (or screen) and graph both measure in centimeters from the origin of the graph. The syntax axis\labn\rab may also be used, to use the n th horizontal or vertical axis; for example, axis3: 
 
 set#label#1#'Hello'#axis3#1,#axis4#1\\
 
@@ -1770,7 +1770,7 @@ set#style#{#data#|#function#}#{\labstyle#option\rab}\\
 
 The set style data command affects the default style with which data from files is plotted. Likewise the set style function command changes the default style with which functions are plotted. Any valid style modifier which can follow the keyword with in the plot command can be used. For example, the commands 
 
-set#style#data#points\\set#style#function#lines#linestyle#1\\
+set#style#data#points\\set#style#function#lines#style#1\\
 
 would cause data files to be plotted, by default, using points and functions using lines with the first defined line style. 
 
@@ -1941,7 +1941,7 @@ set#timezone#\labtimezone\rab\\
 
 The set timezone command sets the name of the default timezone that Pyxplot uses when handling date objects. It should take the form of a tz database timezone name, for example Europe/London. If universal time is required, UTC may be specified as the timezone. For example: 
 
-set#timezone#Europe/Paris\\set#timezone#America/New_York\\set#timezone#UTC\\
+set#timezone#"Europe/Paris"\\set#timezone#"America/New_York"\\set#timezone#"UTC"\\
 
 Note that it is not permitted to set a timezone such as GMT, EDT or CEST; a place should be specified, and Pyxplot will use the local time from that location. 
 
@@ -2094,7 +2094,7 @@ set#y23range#[-5:5]\\
 
 sets the range of the 23rd vertical axis to run from-5 to5. To request a range to be automatically scaled an asterisk can be used. The following command would set the x-axis to have an upper limit of 10, but does not affect the lower limit; its range remains at its previous setting: 
 
-set#xrange#[:10][*:*]\\
+set#xrange#[:10]\\
 
 The keyword reverse is used to indicate that the two limits of an axis should be swapped. This is useful for setting auto-scaling axes to be displayed running from right to left, or from top to bottom. 
 

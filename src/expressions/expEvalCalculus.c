@@ -373,8 +373,6 @@ void ppl_expDifferentiate(ppl_context *c, const pplExpr *inExpr, const int inExp
 
     // Differentiate the real part of the expression with respect to the real part of x
     gsl_deriv_central(&fn, point->real, step->real, &resultReal, &resultReal_error);
-    pplExpr_free(expr2);
-    expr2 = NULL;
 
     // With complex arithmetic, also differentiate the imaginary part, and both parts with respect to the imaginary part
     // of x, to check that the expression is complex-differentiable there
@@ -395,9 +393,12 @@ void ppl_expDifferentiate(ppl_context *c, const pplExpr *inExpr, const int inExp
                     resultReal, dIdI, dRdI, resultImag);
             ppl_tbAdd(c, inExpr->srcLineN, inExpr->srcId, inExpr->srcFname, 0, ERR_NUMERICAL, exprPos, inExpr->ascii,
                       "diff_d?() function");
-            return;
         }
     }
+
+    // Free the compiled expression
+    pplExpr_free(expr2);
+    expr2 = NULL;
 
     ppl_contextRestoreVarPointer(c, dummy, &dummyTemp); // Restore old value of the dummy variable we've been using
 
@@ -421,8 +422,9 @@ void ppl_expDifferentiate(ppl_context *c, const pplExpr *inExpr, const int inExp
     }
 
     // A result which is not finite, or is complex when complex arithmetic is off, is an error or NaN
-    if ((!gsl_finite(out->real)) || (!gsl_finite(out->imag)) ||
-        ((out->flagComplex) && (c->set->term_current.ComplexNumbers == SW_ONOFF_OFF))) {
+    if ((!c->errStat.status) &&
+        ((!gsl_finite(out->real)) || (!gsl_finite(out->imag)) ||
+         ((out->flagComplex) && (c->set->term_current.ComplexNumbers == SW_ONOFF_OFF)))) {
         // Report it, or return NaN if errors are switched off
         if (c->set->term_current.ExplicitErrors == SW_ONOFF_ON) {
             ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff),

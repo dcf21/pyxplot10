@@ -228,18 +228,18 @@ void ppl_directive_cd(ppl_context *c, const parserLine *pl, const parserOutput *
         pos = (int) round(stk[pos].real);
         if (pos <= 0) break;
         const char *raw = (char *) stk[pos + PARSE_cd_directory_path].auxil;
-        // Escape spaces in the name before passing it to wordexp
-        ppl_strEscapeSpaces(raw, dirName, FNAME_LENGTH);
+        // Escape spaces, and other special characters, in the name before passing it to wordexp
+        ppl_strEscapeFilename(raw, dirName, FNAME_LENGTH);
 
         // Expand ~ and environment variables in the name
         if ((wordexp(dirName, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
-            snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not enter directory '%s'.", dirName);
+            snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not enter directory '%s'.", raw);
             ppl_tbAddLine(c, pl, ERR_FILE, in->stkCharPos[pos + PARSE_cd_directory_path], "");
             return;
         }
         // Expand wildcards in the name
         if ((glob(wordExp.we_wordv[0], 0, NULL, &globData) != 0) || (globData.gl_pathc <= 0)) {
-            snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not enter directory '%s'.", dirName);
+            snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not enter directory '%s'.", raw);
             ppl_tbAddLine(c, pl, ERR_FILE, in->stkCharPos[pos + PARSE_cd_directory_path], "");
             wordfree(&wordExp);
             return;
@@ -414,13 +414,12 @@ void ppl_directive_load(ppl_context *c, const parserLine *pl, const parserOutput
     char fn[FNAME_LENGTH];
     wordexp_t wordExp;
     glob_t globData;
-    // Escape spaces in the filename before passing it to wordexp
-    ppl_strEscapeSpaces(raw, fn, FNAME_LENGTH);
-
+    // Escape spaces, and other special characters, in the filename before passing it to wordexp
+    ppl_strEscapeFilename(raw, fn, FNAME_LENGTH);
 
     // Expand ~ and environment variables in the filename
     if ((wordexp(fn, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
-        snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not access file '%s'.", fn);
+        snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not access file '%s'.", raw);
         ppl_tbAddLine(c, pl, ERR_FILE, in->stkCharPos[PARSE_load_filename], "");
         return;
     }
@@ -430,7 +429,7 @@ void ppl_directive_load(ppl_context *c, const parserLine *pl, const parserOutput
         if ((glob(wordExp.we_wordv[j], 0, NULL, &globData) != 0) || (globData.gl_pathc <= 0)) {
             // Report an error
             if (wordExp.we_wordc == 1) {
-                snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not access file '%s'.", fn);
+                snprintf(c->errStat.errBuff, LSTR_LENGTH, "Could not access file '%s'.", raw);
                 ppl_tbAddLine(c, pl, ERR_FILE, in->stkCharPos[PARSE_load_filename], "");
                 wordfree(&wordExp);
                 return;

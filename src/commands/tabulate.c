@@ -310,7 +310,9 @@ void ppl_directive_tabulate(ppl_context *c, parserLine *pl, parserOutput *in, co
     if ((filename == NULL) || (filename[0] == '\0')) filename = "pyxplot.txt";
 
     // Perform expansion of shell filename shortcuts such as ~
-    if ((wordexp(filename, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
+    char escaped[FNAME_LENGTH];
+    ppl_strEscapeFilename(filename, escaped, FNAME_LENGTH);
+    if ((wordexp(escaped, &wordExp, 0) != 0) || (wordExp.we_wordc <= 0)) {
         ppl_snprintfTrunc(msg, sizeof(msg), "Could not find directory containing filename '%s'.", filename);
         ppl_error(&c->errcontext, ERR_FILE, -1, -1, msg);
         return;

@@ -501,8 +501,18 @@ void ppl_directive_histogram(ppl_context *c, parserLine *pl, parserOutput *in, c
         // Generate a series of bins to use based on supplied BinWidth and BinOrigin
         if (BinOriginSet) BinOriginDbl = BinOriginDbl - BinWidthDbl * floor(BinOriginDbl / BinWidthDbl);
         else BinOriginDbl = 0.0;
-        xbinmin = floor((xbinmin - BinOriginDbl) / BinWidthDbl) * BinWidthDbl + BinOriginDbl;
-        xbinmax = ceil((xbinmax - BinOriginDbl) / BinWidthDbl) * BinWidthDbl + BinOriginDbl;
+        const double rangeMin = xbinmin;
+        const double rangeMax = xbinmax;
+        xbinmin = floor((rangeMin - BinOriginDbl) / BinWidthDbl) * BinWidthDbl + BinOriginDbl;
+        xbinmax = ceil((rangeMax - BinOriginDbl) / BinWidthDbl) * BinWidthDbl + BinOriginDbl;
+
+        // Rounding errors may leave the lowest value fractionally below the bottom bin
+        if (xbinmin > rangeMin) xbinmin -= BinWidthDbl;
+
+        // Each bin includes its lower boundary, but not its upper boundary. If the highest value lies on a bin boundary,
+        // then it needs a bin which starts there, unless the user has asked for the histogram to stop there.
+        if ((xbinmax <= xbinmin) || ((!maxSet[0]) && (xbinmax <= rangeMax))) xbinmax += BinWidthDbl;
+
         // Log the range in debugging mode
         if (DEBUG) {
             ppl_snprintfTrunc(msg, sizeof(msg), "After application of BinOrigin, histogram command using range [%e:%e]",
@@ -548,14 +558,17 @@ void ppl_directive_histogram(ppl_context *c, parserLine *pl, parserOutput *in, c
     }
     for (i = 0; i < output->Nbins; i++) output->binvals[i] = 0.0;
 
-    // Count number of data values in each histogram bin
+    // Count number of data values in each histogram bin. Values which lie on the boundary between two bins are counted
+    // in the upper one, which is also the bin that <ppl_histogram_evaluate> uses there. The final bin also includes its
+    // upper boundary.
     i = 0;
     for (j = 0; j < k; j++) // Loop over all of the data points we have read in
     {
-        while ((i < output->Nbins) && (xdata[j] > output->bins[i])) i++;
-        if (i >= output->Nbins) break; // We gone off the top of the last bin
+        while ((i < output->Nbins) && (xdata[j] >= output->bins[i])) i++;
         if (i == 0) continue; // We've not yet arrived in the bottom bin
-        output->binvals[i - 1] += 1.0;
+        if (i < output->Nbins) output->binvals[i - 1] += 1.0;
+        else if ((output->Nbins > 1) && (xdata[j] == output->bins[output->Nbins - 1])) output->binvals[i - 2] += 1.0;
+        else break; // We gone off the top of the last bin
     }
 
     // If this is a logarithmic set of bins, unlog bin boundaries now
@@ -690,7 +703,8 @@ void ppl_histogram_evaluate(ppl_context *c, char *FuncName, histogramDescriptor 
         if (desc->bins[pos + ss] <= dblin) pos += ss;
     }
     if (desc->bins[pos] > dblin) return; // Off left end
-    else if (pos == len - 1) return; // Off right end
+    if (pos == len - 1) pos--; // The final bin includes its upper boundary
+    if (pos < 0) return; // There are no bins
 
     // Return the contents of the bin
     out->real = desc->binvals[pos];

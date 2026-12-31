@@ -145,6 +145,8 @@ if test "$whichout_gv" != "" ; then
 else
  echo "NO"
  echo "GV_COMMAND=/bin/false" >> Makefile
+ # A viewer may still be chosen with the <set viewer> command, so set the style of options used by modern versions of gv
+ echo "GV_OPT=--" >> Makefile
 fi
 
 # 9. FIND GGV

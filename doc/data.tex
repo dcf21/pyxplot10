@@ -811,6 +811,11 @@ histogram g() 'input.dat' bins (1, 2, 4)
 
 \noindent would bin the data into two bins, $x=1\to 2$ and $x=2\to 4$.
 
+A value which lies exactly on the boundary between two bins is counted in the
+upper one, i.e.\ each bin includes its lower boundary but not its upper
+boundary. The exception is the final bin, which includes both of its
+boundaries.
+
 A range can be supplied immediately following the {\tt histogram} command,
 using the same syntax as in the {\tt plot} and {\tt fit} commands; if such a
 range is supplied, only points that fall within that range will be binned.  In

@@ -1,0 +1,15 @@
+# Before Pyxplot 0.10.0, the bounding box of an eps file could not be calculated if its name contained spaces
+set terminal eps
+set output "it's a file.eps"
+box from 0,0 to 4,2
+set output "out.eps"
+eps "it's a file.eps" width 5 calcbbox
+f = open("out.eps","r")
+lines = f.readlines()
+f.close()
+print lines[1]
+
+# Images with no width or height are not valid postscript
+eps "it's a file.eps" width 0
+eps "it's a file.eps" height 0*unit(cm)
+print "survived"

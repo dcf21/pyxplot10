@@ -1,0 +1,7 @@
+# The manual says that the page coordinate system may also be called screen, but Pyxplot did not accept this before
+# Pyxplot 0.10.0
+set arrow 1 from screen 1, first 2 to first 0, screen 4
+set arrow 2 from page 1, second 2 to second 0, page 4
+set label 1 "Hello" at screen 2, page 3
+show arrows
+show labels

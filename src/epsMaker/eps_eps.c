@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <gsl/gsl_math.h>
 #include <string.h>
 #include <glob.h>
 #include <wordexp.h>
@@ -53,14 +54,14 @@ int eps_eps_expandFilename(const EPSComm *x, char *filename) {
     char msg[PPL_MSG_LENGTH], fName[FNAME_LENGTH];
     wordexp_t wordExp;
     glob_t globData;
-    // Escape spaces in the filename before passing it to wordexp
-    ppl_strEscapeSpaces(x->current->text, fName, FNAME_LENGTH);
+    // Escape spaces, and other special characters, in the filename before passing it to wordexp
+    ppl_strEscapeFilename(x->current->text, fName, FNAME_LENGTH);
     // Expand ~ and environment variables, and then wildcards, in the filename
     const int expanded = (wordexp(fName, &wordExp, 0) == 0) && (wordExp.we_wordc > 0);
     const int matched = expanded && (glob(wordExp.we_wordv[0], 0, NULL, &globData) == 0) && (globData.gl_pathc > 0);
     if (expanded) wordfree(&wordExp);
     if (!matched) {
-        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", fName);
+        ppl_snprintfTrunc(msg, sizeof(msg), "Could not open file '%s'.", x->current->text);
         ppl_error(&x->c->errcontext, ERR_FILE, -1, -1, msg);
         return 1;
     }
@@ -113,12 +114,13 @@ void eps_eps_RenderEPS(EPSComm *x) {
     }
     if ((x->current->calcbbox) || (!GotBBox)) // Calculate bounding box for EPS file using ghostview
     {
-        char command[LSTR_LENGTH], tmpdata[FNAME_LENGTH];
+        char command[LSTR_LENGTH], tmpdata[FNAME_LENGTH], quoted[LSTR_LENGTH];
         // Temporary file for gs to output bounding box into
         if ((snprintf(tmpdata, FNAME_LENGTH, "%s%s%s", x->c->errcontext.session_default.tempdir, PATHLINK, "bbox_in") >=
              FNAME_LENGTH) ||
+            ppl_strShellQuote(filename, quoted, sizeof(quoted)) ||
             (snprintf(command, LSTR_LENGTH, "%s -dQUIET -dSAFER -dBATCH -dNOPAUSE -sDEVICE=bbox %s > %s 2> %s",
-                      GHOSTSCRIPT_COMMAND, filename, tmpdata, tmpdata) >= LSTR_LENGTH)) {
+                      GHOSTSCRIPT_COMMAND, quoted, tmpdata, tmpdata) >= LSTR_LENGTH)) {
             ppl_snprintfTrunc(msg, sizeof(msg), "Filename of EPS file '%s' is too long to calculate its bounding box.",
                               filename);
             ppl_error(&x->c->errcontext, ERR_FILE, -1, -1, msg);
@@ -161,6 +163,14 @@ void eps_eps_RenderEPS(EPSComm *x) {
     {
         xscale = 1.0;
         yscale = 1.0;
+    }
+
+    // Postscript cannot draw an image which has no width or height
+    if ((!gsl_finite(xscale)) || (!gsl_finite(yscale)) || (xscale == 0) || (yscale == 0)) {
+        ppl_snprintfTrunc(msg, sizeof(msg), "Cannot display EPS file '%s' with a width or height of zero.", filename);
+        ppl_error(&x->c->errcontext, ERR_NUMERICAL, -1, -1, msg);
+        *(x->status) = 1;
+        return;
     }
 
     // Work out position of bottom-left corner

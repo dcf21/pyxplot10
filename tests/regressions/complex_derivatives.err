@@ -1,0 +1,12 @@
+
+Numerical error:
+
+In piped input, line 11, position 6 below:
+ print diff_dx(Re(sin(x)),1)
+In piped input, line 11, position 8 below (diff_d?() function):
+
+ diff_dx(Re(sin(x)),1)
+        /|\
+         |
+The Cauchy-Riemann equations are not satisfied at this point in the complex plane. It does not therefore appear possible to perform complex differentiation. In the notation f(x+iy)=u+iv, the offending derivatives were: du/dx=5.403023e-01, dv/dy=0.000000e+00, du/dy=0.000000e+00 and dv/dx=0.000000e+00.
+

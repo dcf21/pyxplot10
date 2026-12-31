@@ -316,8 +316,8 @@ void pplfunc_osGlob(ppl_context *c, pplObj *in, const int nArgs, int *status, in
     }
     v.refCount = 1;
     list *l = (list *) OUTPUT.auxil;
-    // Escape spaces in the pattern, so that wordexp() does not split it into several words
-    ppl_strEscapeSpaces(raw, escaped, FNAME_LENGTH);
+    // Escape spaces and other special characters in the pattern, so that wordexp() does not split it into several words
+    ppl_strEscapeFilename(raw, escaped, FNAME_LENGTH);
     if (wordexp(escaped, &w, 0) != 0) return; // No matches; return empty list
     // Expand the wildcards in each word, and add each match to the list
     for (int i = 0; i < w.we_wordc; i++) {

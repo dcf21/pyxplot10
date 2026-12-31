@@ -229,12 +229,12 @@ bar\_*.dat} as {\tt eps} files with matching filenames:
 
 \begin{verbatim}
 set terminal eps
-foreach x in "foo_*.dat" "bar_*.dat"
+foreach x in os.glob("foo_*.dat") + os.glob("bar_*.dat")
  {
   outfilename =  x
   outfilename =~ s/dat/eps/
-  set output outfilename
-  plot x using 1:2
+  set output "%s"%(outfilename)
+  plot "%s"%(x) using 1:2
  }
 \end{verbatim}
 

@@ -456,7 +456,7 @@ void ppl_directive_foreach(ppl_context *c, const parserLine *pl, const parserOut
         glob_t g;
         char *raw = (char *) iter->auxil, fName[FNAME_LENGTH];
         // Escape spaces in the filename pattern before passing it to wordexp
-        ppl_strEscapeSpaces(raw, fName, FNAME_LENGTH);
+        ppl_strEscapeFilename(raw, fName, FNAME_LENGTH);
         if (wordexp(fName, &w, 0) != 0) goto cleanup; // No matches
         // Run the loop once for each file matching each word of the expanded pattern
         for (int i = 0; i < w.we_wordc && !foreachStop(c); i++) {

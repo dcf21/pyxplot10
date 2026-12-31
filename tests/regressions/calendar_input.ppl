@@ -1,0 +1,8 @@
+# Before Pyxplot 0.10.0, choosing the Islamic or Hebrew calendar for input also selected it for output, and vice versa
+set calendar input islamic
+show calendar
+set calendar gregorian
+set calendar output hebrew
+show calendar
+set calendar input muslim output jewish
+show calendar

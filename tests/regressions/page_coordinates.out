@@ -1,0 +1,11 @@
+
+# Numbered arrows:
+
+set arrow      1     from page 10 mm, first 2, first 0 to first 0, page 40 mm, first 0 with head  # arrow      1.
+set arrow      2     from page 10 mm, second 2, first 0 to second 0, page 40 mm, first 0 with head  # arrow      2.
+
+
+# Numbered text labels:
+
+set label      1     "Hello" at page 20 mm, page 30 mm, first 0 halign left valign bottom # label      1.
+

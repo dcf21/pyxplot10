@@ -1,0 +1,9 @@
+set calendar input   Islamic                  # Selects the historical year in which the transition is made between Julian and Gregorian calendars when dates are being input.
+set calendar output  British                  # Selects the historical year in which the transition is made between Julian and Gregorian calendars when displaying dates.
+
+set calendar input   Gregorian                # Selects the historical year in which the transition is made between Julian and Gregorian calendars when dates are being input.
+set calendar output  Hebrew                   # Selects the historical year in which the transition is made between Julian and Gregorian calendars when displaying dates.
+
+set calendar input   Islamic                  # Selects the historical year in which the transition is made between Julian and Gregorian calendars when dates are being input.
+set calendar output  Hebrew                   # Selects the historical year in which the transition is made between Julian and Gregorian calendars when displaying dates.
+

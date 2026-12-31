@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <gsl/gsl_math.h>
 #include <string.h>
 #include <zlib.h>
 #include <glob.h>
@@ -286,6 +287,13 @@ void eps_image_RenderEPS(EPSComm *x) {
     {
         xscale = ((double) data.width) / data.XDPI * 72;
         yscale = ((double) data.height) / data.YDPI * 72;
+    }
+
+    // Postscript cannot draw an image which has no width or height
+    if ((!gsl_finite(xscale)) || (!gsl_finite(yscale)) || (xscale == 0) || (yscale == 0)) {
+        ppl_error(&x->c->errcontext, ERR_NUMERICAL, -1, -1, "Cannot display an image with a width or height of zero.");
+        *(x->status) = 1;
+        return;
     }
 
     // Work out position of bottom-left corner

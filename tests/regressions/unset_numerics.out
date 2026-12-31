@@ -1,0 +1,10 @@
+set numerics nocomplex                        # Selects whether numbers are allowed to have imagnary components; affects the behaviour of functions such as sqrt().
+set numerics errors noexplicit                # Selects whether numerical errors quietly produce not-a-number results, or throw explicit errors.
+set numerics sigfig  4                        # Sets the (minimum) number of significant figures to which decimal numbers are displayed by default.
+set numerics display latex                    # Selects how numerical results are displayed: in a natural textual way, in a way which can be copied into a terminal, or as LaTeX.
+
+set numerics nocomplex                        # Selects whether numbers are allowed to have imagnary components; affects the behaviour of functions such as sqrt().
+set numerics errors explicit                  # Selects whether numerical errors quietly produce not-a-number results, or throw explicit errors.
+set numerics sigfig  8                        # Sets the (minimum) number of significant figures to which decimal numbers are displayed by default.
+set numerics display natural                  # Selects how numerical results are displayed: in a natural textual way, in a way which can be copied into a terminal, or as LaTeX.
+

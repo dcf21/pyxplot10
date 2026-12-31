@@ -1933,7 +1933,7 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
     } else if (strcmp_unset && (strcmp(setoption, "numerics_errors") == 0)) /* unset numerics errors */
     {
         c->set->term_current.ExplicitErrors = c->set->term_default.ExplicitErrors;
-    } else if (strcmp_unset && (strcmp(setoption, "numerics_sigfig") == 0)) /* unset numerics complex */
+    } else if (strcmp_unset && (strcmp(setoption, "numerics_complex") == 0)) /* unset numerics complex */
     {
         c->set->term_current.ComplexNumbers = c->set->term_default.ComplexNumbers;
     } else if (strcmp_unset && (strcmp(setoption, "numerics_display") == 0)) /* unset numerics display */

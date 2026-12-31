@@ -288,7 +288,9 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     }
 
     // Perform expansion of shell filename shortcuts such as ~
-    if ((wordexp(comm.FinalFilename, &WordExp, 0) != 0) || (WordExp.we_wordc <= 0)) {
+    char escaped[FNAME_LENGTH];
+    ppl_strEscapeFilename(comm.FinalFilename, escaped, FNAME_LENGTH);
+    if ((wordexp(escaped, &WordExp, 0) != 0) || (WordExp.we_wordc <= 0)) {
         ppl_snprintfTrunc(msg, sizeof(msg), "Could not find directory containing filename '%s'.", comm.FinalFilename);
         ppl_error(&c->errcontext, ERR_FILE, -1, -1, msg);
         lock = 0;

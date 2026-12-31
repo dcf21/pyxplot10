@@ -45,11 +45,8 @@ void ppl_createBackupIfRequired(const ppl_context *c, const char *filename) {
     if (access(filename, F_OK) != 0) return; // File we're about to write to does not already exist
 
     // Try the names <filename~0>, <filename~1>, etc., until we find one which is not in use
-    ppl_snprintfTrunc(newname, sizeof(newname), "%s", filename);
-    const int i = strlen(filename);
-    // Try each backup number in turn
     for (int j = 0; j < 65536; j++) {
-        sprintf(newname + i, "~%d", j);
+        if (snprintf(newname, sizeof(newname), "%s~%d", filename, j) >= sizeof(newname)) return; // Name is too long
         if (access(newname, F_OK) != 0) break; // We've found a backup file which does not already exist
     }
     rename(filename, newname);

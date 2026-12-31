@@ -778,19 +778,64 @@ int ppl_strCmpNoCase(const char *a, const char *b) {
     }
 }
 
-//! ppl_strEscapeSpaces - Copy a filename, putting a backslash before each space, so that wordexp() does not split it
-//! into several words
+//! ppl_strEscapeFilename - Copy a filename, putting a backslash before each space, quotation mark, or other character
+//! which has a special meaning to a shell, so that wordexp() treats these as part of the filename. The characters used
+//! by wildcards (* ? [ ]), home directories (~) and environment variables ($HOME or ${HOME}) are not escaped, so that
+//! wordexp() still expands these.
 //! \param [in] in - The filename
 //! \param [out] out - The buffer into which to write the escaped filename, which is truncated if it does not fit
 //! \param [in] outLen - The size of the buffer <out>
 
-void ppl_strEscapeSpaces(const char *in, char *out, const size_t outLen) {
+void ppl_strEscapeFilename(const char *in, char *out, const size_t outLen) {
     size_t k = 0;
-    for (int j = 0; (in[j] != '\0') && (k + 1 + (in[j] == ' ') < outLen); j++) {
-        if (in[j] == ' ') out[k++] = '\\';
+    int inVariable = 0; // True if we are between the braces of an environment variable, e.g. ${HOME}
+    for (int j = 0; in[j] != '\0'; j++) {
+        int escape = (strchr(" '\"`()<>&;|{}#", in[j]) != NULL);
+        // Do not escape the braces around the name of an environment variable
+        if ((in[j] == '{') && (j > 0) && (in[j - 1] == '$') && (strchr(in + j, '}') != NULL)) {
+            inVariable = 1;
+            escape = 0;
+        } else if ((in[j] == '}') && inVariable) {
+            inVariable = 0;
+            escape = 0;
+        }
+        // Leave room for this character and the null terminator
+        if (k + 1 + escape >= outLen) break;
+        if (escape) out[k++] = '\\';
         out[k++] = in[j];
     }
     out[k] = '\0';
+}
+
+//! ppl_strShellQuote - Copy a string, enclosing it in single quotes, so that a shell treats it as a single literal word,
+//! whatever characters it contains
+//! \param [in] in - The string
+//! \param [out] out - The buffer into which to write the quoted string
+//! \param [in] outLen - The size of the buffer <out>
+//! \return Zero on success, or one if the buffer is too small, in which case it receives an empty string
+
+int ppl_strShellQuote(const char *in, char *out, const size_t outLen) {
+    size_t k = 0;
+    if (outLen < 3) {
+        if (outLen > 0) out[0] = '\0';
+        return 1;
+    }
+    out[k++] = '\'';
+    for (int j = 0; in[j] != '\0'; j++) {
+        // Leave room for this character, the closing quote and the null terminator
+        const char *const next = (in[j] == '\'') ? "'\\''" : NULL; // A quote must be written outside the quotes
+        const size_t len = (next != NULL) ? strlen(next) : 1;
+        if (k + len + 2 > outLen) {
+            out[0] = '\0';
+            return 1;
+        }
+        if (next != NULL) memcpy(out + k, next, len);
+        else out[k] = in[j];
+        k += len;
+    }
+    out[k++] = '\'';
+    out[k] = '\0';
+    return 0;
 }
 
 //! ppl_strEscapify - Copy a string into a new character buffer, enclosed in quotes and with escape characters inserted

@@ -1,0 +1,12 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, diff_dx() used memory which it had already freed whenever complex arithmetic was enabled
+set numerics complex
+x=7
+print "%.4f"%(diff_dx(x**3,2))
+z=diff_dx(sin(x),1+2*i)-cos(1+2*i)
+print abs(z)<1e-6
+print diff_dx(x**2,3*unit(m)+2*i*unit(m),1*unit(cm))
+
+# If the function was not differentiable, the dummy variable was not restored to its previous value
+print diff_dx(Re(sin(x)),1)
+print x
