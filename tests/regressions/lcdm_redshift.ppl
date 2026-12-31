@@ -1,0 +1,14 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, ast.Lcdm_t() lost accuracy at low redshifts and failed at high ones, ast.Lcdm_z() was only
+# accurate to around 0.1%, and ast.Lcdm_age() could not be evaluated for a flat universe containing only matter
+assert abs(ast.Lcdm_z(ast.Lcdm_t(0.0001,70,0.27,0.73),70,0.27,0.73)/0.0001 - 1) < 1e-6
+assert abs(ast.Lcdm_z(ast.Lcdm_t(0.1,70,0.27,0.73),70,0.27,0.73)/0.1 - 1) < 1e-6
+assert abs(ast.Lcdm_z(ast.Lcdm_t(20,70,0.27,0.73),70,0.27,0.73)/20 - 1) < 1e-6
+assert abs(ast.Lcdm_z(ast.Lcdm_t(1000,70,1,0),70,1,0)/1000 - 1) < 1e-6
+# In a flat universe containing only matter, the age is 2/(3H), and the look-back time has an analytic form
+age = 2/(3*70*unit(km/s/Mpc))
+assert abs(ast.Lcdm_age(70,1,0)/age - 1) < 1e-6
+assert abs(ast.Lcdm_t(3,70,1,0)/(age*(1-4**(-1.5))) - 1) < 1e-6
+assert abs(ast.Lcdm_t(1e6,70,1,0)/age - 1) < 1e-6
+# Times before the Big Bang have no redshift
+print ast.Lcdm_z(1.01*age,70,1,0)

@@ -1,0 +1,30 @@
+
+Type error:
+
+In piped input, line 4, position 10 below:
+
+ set style nan lines
+          /|\
+           |
+Expression evaluates to the wrong type: needed an integer.
+
+
+Type error:
+
+In piped input, line 5, position 33 below:
+
+ plot [0:1] x with lines linetype nan
+                                 /|\
+                                  |
+Expression evaluates to the wrong type: needed an integer, or.
+
+
+Type error:
+
+In piped input, line 6, position 8 below:
+
+ history nan
+        /|\
+         |
+Expression evaluates to the wrong type: needed an integer.
+

@@ -82,6 +82,17 @@ void ppl_interactiveSigInt(const int signo) {
     return;
 }
 
+//! abandonUnfinishedInput - Discard any unfinished block of commands, or line ending with a backslash, which the user has
+//! begun to type, when they press CTRL-C
+//! \param [in] context - The Pyxplot context
+//! \param [in|out] ps - The parser state, which accumulates blocks of commands spread over several lines
+
+static void abandonUnfinishedInput(ppl_context *context, parserStatus *ps) {
+    free(context->inputLineAddBuffer);
+    context->inputLineAddBuffer = NULL;
+    ppl_parserStatReInit(ps);
+}
+
 //! ppl_interactiveSession - Run an interactive session, reading commands from the terminal (through readline, if
 //! available) and executing them until the user quits
 //! \param [in] context - The Pyxplot context
@@ -134,7 +145,12 @@ void ppl_interactiveSession(ppl_context *context) {
                 }
 
                 // On SIGINT, readline is abandoned and a new prompt is shown
-                if (sigsetjmp(sigint_destination, 1) != 0) { printf("\n"); }
+                if (sigsetjmp(sigint_destination, 1) != 0) {
+                    printf("\n");
+                    sigint_longjmp = 0;
+                    abandonUnfinishedInput(context, ps);
+                    continue;
+                }
                 sigint_longjmp = 1;
                 char *line_ptr = readline(prompt);
                 sigint_longjmp = 0;
@@ -161,7 +177,12 @@ void ppl_interactiveSession(ppl_context *context) {
 #else
             {
                 char prompt[32];
-                if (sigsetjmp(sigint_destination, 1) != 0) { printf("\n"); }
+                if (sigsetjmp(sigint_destination, 1) != 0) {
+                    printf("\n");
+                    sigint_longjmp = 0;
+                    abandonUnfinishedInput(context, ps);
+                    continue;
+                }
                 sigint_longjmp = 1;
                 // After a line ending with a backslash, show a continuation prompt
                 if (context->inputLineAddBuffer != NULL) {

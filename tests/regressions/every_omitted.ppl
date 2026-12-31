@@ -1,0 +1,13 @@
+# Before Pyxplot 0.10.0, values left out of the every modifier were read from uninitialised memory
+s = ""
+foreach datum x in "three_blocks.dat" using 1 every ::::1 { s = s + "%d "%(x); }
+print s
+s = ""
+foreach datum x in "three_blocks.dat" using 1 every ::1 { s = s + "%d "%(x); }
+print s
+s = ""
+foreach datum x in "three_blocks.dat" using 1 every :::::1 { s = s + "%d "%(x); }
+print s
+s = ""
+foreach datum x in "three_blocks.dat" using 1 every 2 { s = s + "%d "%(x); }
+print s

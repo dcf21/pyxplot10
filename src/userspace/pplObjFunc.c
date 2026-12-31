@@ -95,6 +95,7 @@ void pplObjFuncDestroy(pplFunc *f) {
                     free(d->splineObj);
                     d->splineObj = NULL;
                 }
+                free(d->filename);
                 free(d);
                 d = NULL;
             }
@@ -109,6 +110,7 @@ void pplObjFuncDestroy(pplFunc *f) {
                 // Free the array
                 free(d->splineObj);
                 d->splineObj = NULL;
+                free(d->filename);
                 free(d);
                 d = NULL;
             }
@@ -125,6 +127,7 @@ void pplObjFuncDestroy(pplFunc *f) {
                 // Free the bin values
                 free(h->binvals);
                 h->binvals = NULL;
+                free(h->filename);
                 free(h);
                 h = NULL;
             }

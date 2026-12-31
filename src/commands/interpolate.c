@@ -681,6 +681,7 @@ void ppl_directive_interpolate(ppl_context *c, parserLine *pl, parserOutput *in,
         val.refCount = 1;
         pplObjFunc(&val, 0, 1, funcPtr);
         ppl_objReplace(obj, &val);
+        ppl_garbageObject(&val); // Release this reference to the function, leaving only the variable's copy
     }
 
     // Free copies of data vectors defined within our local context

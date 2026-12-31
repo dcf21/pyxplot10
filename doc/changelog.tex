@@ -70,6 +70,20 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item {\tt mod(x,y)} reported a loss of accuracy whenever $y$ was negative, but not when $x$ was large and negative.
 \item The {\tt <<} and {\tt >>} operators gave meaningless results when shifting by a negative number of bits, or by too many. They now give an error if the result is out of range.
 \item Raising a unit to the power of {\tt nan} gave an internal error.
+\item Fourier transforms made by the {\tt fft} and {\tt ifft} commands were too small by a factor of $(N-1)/N$, where $N$ is the number of samples, and had similar errors in their frequencies and phases.
+\item The {\tt every} modifier could select the wrong rows of data files if some of its values were left out, e.g.\ {\tt every ::::2}.
+\item The commands {\tt set size noratio} and {\tt set size nozratio} set an aspect ratio of one, rather than the golden ratio.
+\item Some of the output of the {\tt show} command could not be pasted back into Pyxplot, or had a different effect when it was.
+\item Bitmap output with the {\tt noantialias} option failed with recent versions of Ghostscript.
+\item The {\tt det()} method of matrices gave an error for singular matrices with recent versions of the GSL, rather than returning zero.
+\item {\tt ast.Lcdm\_t()} was inaccurate at very low redshifts, and failed at very high ones; {\tt ast.Lcdm\_z()} was only accurate to around 0.1\%; and {\tt ast.Lcdm\_age()} gave an error for flat universes containing only matter.
+\item {\tt time.fromCalendar()} accepted arguments which were not numbers.
+\item Damaged GIF and PNG images could cause crashes, or be drawn with meaningless sizes, and the transparent colors of PNG images with 16 bits per channel were misread.
+\item Crashes when {\tt nan} was given where a command needed an integer, e.g.\ {\tt set style nan lines}, and when the names of functions were extremely long.
+\item Redefining functions made by the {\tt fft}, {\tt histogram} and {\tt interpolate} commands leaked memory.
+\item If Pyxplot was killed, its helper process and temporary directory were left behind on systems where orphaned processes are not adopted by process 1.
+\item Pressing CTRL-C at the interactive prompt did not abandon an unfinished block of commands, or a line continued with a backslash.
+\item The environment variable {\tt HOME} was ignored when looking for configuration files, and the history of interactive commands was rewritten when commands were piped into Pyxplot.
 \end{itemize}
 
 \noindent The unit {\tt planck\_impedence} has been renamed {\tt planck\_impedance}; the old spelling is still accepted. Physical constants have been updated to their CODATA 2022 values, or their exact values in the SI since 2019, in place of values from CODATA 2006 (and, for $G$, 1986). The astronomical unit, parsec and light year take their IAU definitions, and the solar, Earth and Jupiter units their IAU 2015 nominal values. Planck units are derived from these constants. The ISO, JIS and Swedish paper sizes now have their standard dimensions, rounded to whole millimetres: e.g.\ A4 is $210\times297$\,mm rather than $210.2\times297.3$\,mm, and the Japanese B series was too small. The documentation has been checked against the source code: commands, settings and configuration-file options that were missing have been documented, and errors in the names, defaults and syntax given for others have been corrected.

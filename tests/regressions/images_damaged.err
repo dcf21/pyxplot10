@@ -1,0 +1,9 @@
+piped input:6: File error: Whilst decoding GIF image file, encountered de_lzw error: initial token size of 10 too large
+piped input:6: Error: Bitmap image has been removed from multiplot, because it generated an error.
+piped input:7: File error: Decoding error whilst processing GIF image file. Expecting 16 bytes of decoded data, but received 3.
+piped input:7: Error: Bitmap image has been removed from multiplot, because it generated an error.
+piped input:8: File error: PNG image is too large
+piped input:8: Error: Bitmap image has been removed from multiplot, because it generated an error.
+libpng error: Read Error
+piped input:9: Internal error: Unexpected error in libpng while trying to decode PNG image file
+piped input:9: Error: Bitmap image has been removed from multiplot, because it generated an error.

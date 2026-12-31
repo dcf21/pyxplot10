@@ -402,6 +402,7 @@ void ppl_bmp_gifread(pplerr_context *ec, FILE *in, bitmap_data *image) {
                 "Decoding error whilst processing GIF image file. Expecting %ld bytes of decoded data, but received %ld.",
                 width * height, datalen);
         ppl_error(ec, ERR_FILE, -1, -1, msg);
+        image->data = NULL;
         return;
     }
 
@@ -505,8 +506,8 @@ unsigned long ppl_bmp_de_lzw(pplerr_context *ec, const unsigned char *buff, cons
     const unsigned char *start = out;
     const unsigned char *end = out + len;
 
-    // Codes may be no longer than MAXCS bits
-    if (cs > MAXCS) {
+    // Pixels are at most eight bits, so the initial codes are at most nine bits long
+    if (cs > 9) {
         ppl_snprintfTrunc(
                 msg, sizeof(msg),
                 "Whilst decoding GIF image file, encountered de_lzw error: initial token size of %d too large", cs);

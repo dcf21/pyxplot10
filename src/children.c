@@ -54,6 +54,7 @@ int PipeMAIN2CSP[2] = {0, 0};
 
 char PipeOutputBuffer[LSTR_LENGTH] = "";
 
+static pid_t mainPid; // The process ID of the main Pyxplot process
 static char SIGTERM_NAME
         [16]; // The name of SIGTERM, which we filter out from GV's output, as it tends to whinge about being killed.
 
@@ -101,7 +102,8 @@ void pplcsp_init(ppl_context *context) {
     if (pipe(PipeCSP2MAIN) < 0) ppl_fatal(&context->errcontext, __FILE__, __LINE__, "Could not create a pipe.");
     if (pipe(PipeMAIN2CSP) < 0) ppl_fatal(&context->errcontext, __FILE__, __LINE__, "Could not create a pipe.");
 
-    // Fork the CSP
+    // Fork the CSP, which uses the main process's ID to notice if it has died
+    mainPid = getpid();
     if ((pid = fork()) < 0)
         ppl_fatal(&context->errcontext, __FILE__, __LINE__, "Could not fork a child process for the CSP.");
     // The main process sets its SIGCHLD handler and returns; the rest of this function runs in the CSP
@@ -249,7 +251,7 @@ void pplcsp_main(ppl_context *context) {
                 : 500000000; // After pyxplot has quit, reduce polling rate to twice a second. Why not?
         nanosleep(&waitperiod, &waitedperiod); // Wake up every 100ms
         pplcsp_checkForNewCommands(context); // Check for orders from Pyxplot
-        if (PyxplotRunning && (getppid() == 1)) // We've been orphaned and adopted by init
+        if (PyxplotRunning && (getppid() != mainPid)) // We've been orphaned, and adopted by init or by the user's session manager
         {
             PyxplotRunning = 0;
             if (DEBUG) ppl_log(&context->errcontext, "CSP has detected that it has been orphaned.");

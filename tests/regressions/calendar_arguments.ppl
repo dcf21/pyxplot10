@@ -1,0 +1,6 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, time.fromCalendar() accepted arguments which were not numbers
+print time.fromCalendar([2020],1,1,0,0,0)
+print time.fromCalendar("2020",1,1,0,0,0)
+print time.fromCalendar(2020,1,1,sin,0,0)
+print time.interval(time.fromUnix(0),3)

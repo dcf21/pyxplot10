@@ -258,6 +258,12 @@ int ppl_funcCheckSignedInt(pplFuncCall *f, const pplObj *x, const char *var, con
 //! \return Zero if the argument is acceptable, or nonzero if not (and this has been reported)
 
 int ppl_funcCheckRealDimensionlessFinite(pplFuncCall *f, const pplObj *x, const char *var) {
+    // The argument must be a number
+    if (x->objType != PPLOBJ_NUM) {
+        funcFail(f, ERR_TYPE, 0, "The %s requires numeric arguments; argument %s has type <%s>.", f->description, var,
+                 pplObjTypeNames[x->objType]);
+        return 1;
+    }
     // The argument must be real
     if (x->flagComplex) {
         funcFail(f, ERR_TYPE, 0, "The %s requires real arguments; argument %s is complex.", f->description, var);
@@ -3430,6 +3436,7 @@ void pplfunc_texify(ppl_context *c, pplObj *in, int nArgs, int *status, int *err
         ppl_funcError(status, errType, errText, ERR_MEMORY, "Out of memory.");
         return;
     }
+    outstr[0] = '\0'; // In case the expression cannot be parsed
     ppl_texify_generic(c, instr, -1, &inlen, outstr, LSTR_LENGTH, NULL, NULL);
     pplObjStr(&OUTPUT, 0, 1, outstr);
     // The whole string must be a valid expression

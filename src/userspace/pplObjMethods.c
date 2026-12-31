@@ -3304,12 +3304,8 @@ static void pplmethod_matrixDet(ppl_context *c, pplObj *in, const int nArgs, int
         return;
     }
     // Decompose the matrix
-    if (gsl_linalg_LU_decomp(tmp, p, &s) != 0) {
-        ppl_funcError(status, errType, errText, ERR_NUMERICAL,
-                "%s", "LU decomposition failed whilst computing matrix determinant.");
-        return;
-    }
-    d = gsl_linalg_LU_det(tmp, s);
+    // Decomposition fails if the matrix is singular, in which case its determinant is zero
+    d = (gsl_linalg_LU_decomp(tmp, p, &s) == 0) ? gsl_linalg_LU_det(tmp, s) : 0;
     gsl_permutation_free(p);
     p = NULL;
     gsl_matrix_free(tmp);
@@ -3540,7 +3536,7 @@ static void pplmethod_matrixInv(ppl_context *c, pplObj *in, const int nArgs, int
     // Decompose the matrix
     if (gsl_linalg_LU_decomp(tmp, p, &s) != 0) {
         ppl_funcError(status, errType, errText, ERR_NUMERICAL,
-                "%s", "LU decomposition failed whilst computing matrix determinant.");
+                "%s", "The matrix is singular, and so has no inverse.");
         return;
     }
     // The output is a new matrix

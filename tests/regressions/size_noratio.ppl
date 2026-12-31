@@ -1,0 +1,6 @@
+# Before Pyxplot 0.10.0, set size noratio and nozratio gave graphs an aspect ratio of one instead of the golden ratio
+set size ratio 2 zratio 3
+set size noratio
+show size
+set size nozratio
+show size

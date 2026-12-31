@@ -2598,7 +2598,7 @@ void ppldata_fromCmd(ppl_context *c, dataTable **out, const parserLine *pl, cons
                     break;
                 }
                 long x = (long) round(stk[pos + o].real);
-                if (x > everyList[Nevery]) everyList[Nevery] = x;
+                if ((stk[pos + o].objType == PPLOBJ_NUM) && (x > everyList[Nevery])) everyList[Nevery] = x;
                 Nevery++;
             }
     }

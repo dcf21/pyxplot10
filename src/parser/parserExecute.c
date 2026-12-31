@@ -251,7 +251,7 @@ void ppl_parserExecute(ppl_context *c, parserLine *in, const char *dirName, cons
                             if (val->objType != PPLOBJ_NUM) break;
                             if (val->flagComplex) break;
                             if (!val->dimensionless) break;
-                            if ((val->real <= 0) || (val->real >= MAX_AXES)) break;
+                            if (!((val->real > 0) && (val->real < MAX_AXES))) break; // NaN is also rejected
                             val->exponent[0] = (double) (item->options[++j] - '0');
                             passed = 1;
                             break;
@@ -284,7 +284,7 @@ void ppl_parserExecute(ppl_context *c, parserLine *in, const char *dirName, cons
                             k += strlen(eB + k);
                             if ((val->objType != PPLOBJ_COL) &&
                                 ((val->objType != PPLOBJ_NUM) || (!val->dimensionless) || (val->flagComplex) ||
-                                 (val->real < INT_MIN) || (val->real > INT_MAX)))
+                                 (!((val->real >= INT_MIN) && (val->real <= INT_MAX)))))
                                 break;
                             passed = 1;
                             break;
@@ -294,7 +294,7 @@ void ppl_parserExecute(ppl_context *c, parserLine *in, const char *dirName, cons
                             if (val->objType != PPLOBJ_NUM) break;
                             if (val->flagComplex) break;
                             if (!val->dimensionless) break;
-                            if ((val->real < INT_MIN) || (val->real > INT_MAX)) break;
+                            if (!((val->real >= INT_MIN) && (val->real <= INT_MAX))) break; // NaN is also rejected
                             passed = 1;
                             break;
                         case 'D':

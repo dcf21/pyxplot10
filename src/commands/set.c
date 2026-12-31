@@ -2264,12 +2264,12 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
         // The default aspect ratio
         if (command[PARSE_set_size_noratio].objType == PPLOBJ_STR) {
             sg->aspect = c->set->graph_default.aspect;
-            sg->AutoAspect = 1;
+            sg->AutoAspect = SW_ONOFF_ON;
         }
         // The default depth ratio
         if (command[PARSE_set_size_nozratio].objType == PPLOBJ_STR) {
             sg->zaspect = c->set->graph_default.zaspect;
-            sg->AutoZAspect = 1;
+            sg->AutoZAspect = SW_ONOFF_ON;
         }
     } else if (strcmp_unset && (strcmp(setoption, "size") == 0)) /* unset size */
     {

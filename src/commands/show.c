@@ -464,8 +464,7 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
     if ((ppl_strAutocomplete(word, "settings", 1) >= 0) || (ppl_strAutocomplete(word, "c1format", 1) >= 0)) {
         pplExpr *c1format_current = (pplExpr *) sg->c1format;
         const pplExpr *c1format_default = (pplExpr *) c->set->graph_default.c1format;
-        if (sg->c1formatset) ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s ", c1format_current->ascii);
-        else buf[0] = '\0';
+        ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s ", sg->c1formatset ? c1format_current->ascii : "auto");
         m = strlen(buf);
         ppl_snprintfTrunc(buf + m, LSTR_LENGTH - m, "%s",
                           *(char **) ppl_fetchSettingName(&c->errcontext, sg->c1TickLabelRotation, SW_TICLABDIR_INT,
@@ -534,7 +533,7 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                           *(char **) ppl_fetchSettingName(&c->errcontext, c->set->term_current.CalendarIn,
                                                           SW_CALENDAR_INT, SW_CALENDAR_STR, sizeof(char *)));
         ppl_directive_show3(
-                c, out + i, outLen - i, itemSet, 0, interactive, "calendarIn", buf,
+                c, out + i, outLen - i, itemSet, 0, interactive, "calendar input", buf,
                 (c->set->term_current.CalendarIn == c->set->term_default.CalendarIn),
                 "Selects the historical year in which the transition is made between Julian and Gregorian calendars when dates are being input");
         i += strlen(out + i);
@@ -546,7 +545,7 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                           *(char **) ppl_fetchSettingName(&c->errcontext, c->set->term_current.CalendarOut,
                                                           SW_CALENDAR_INT, SW_CALENDAR_STR, sizeof(char *)));
         ppl_directive_show3(
-                c, out + i, outLen - i, itemSet, 0, interactive, "calendarOut", buf,
+                c, out + i, outLen - i, itemSet, 0, interactive, "calendar output", buf,
                 (c->set->term_current.CalendarOut == c->set->term_default.CalendarOut),
                 "Selects the historical year in which the transition is made between Julian and Gregorian calendars when displaying dates");
         i += strlen(out + i);
@@ -723,8 +722,10 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         ppl_snprintfTrunc(
                 buf, LSTR_LENGTH, "%s",
                 *(char **) ppl_fetchSettingName(&c->errcontext, sg->grid, SW_ONOFF_INT, SW_ONOFF_STR, sizeof(char *)));
-        ppl_directive_show3(c, out + i, outLen - i, itemSet, 0, interactive, "grid", buf,
-                            (c->set->graph_default.grid == sg->grid), "Selects whether a grid is drawn on plots");
+        // A grid which is on is described by the axes it is drawn from, below; "set grid" would add the default axes
+        if (sg->grid != SW_ONOFF_ON)
+            ppl_directive_show3(c, out + i, outLen - i, itemSet, 0, interactive, "grid", buf,
+                                (c->set->graph_default.grid == sg->grid), "Selects whether a grid is drawn on plots");
         i += strlen(out + i);
         p = 1;
         // If the grid is on, show which axes it is drawn from
@@ -1062,17 +1063,19 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
     }
     // Show the size setting, if it, or all settings, were asked for
     if ((ppl_strAutocomplete(word, "settings", 1) >= 0) || (ppl_strAutocomplete(word, "size", 1) >= 0)) {
-        if (sg->AutoAspect == SW_ONOFF_ON) ppl_snprintfTrunc(buf, LSTR_LENGTH, "auto");
+        if (sg->AutoAspect == SW_ONOFF_ON) buf[0] = '\0';
         else ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s", ppl_numericDisplayDefault(c, sg->aspect, 0));
         ppl_directive_show3(
-                c, out + i, outLen - i, itemSet, 1, interactive, "size ratio", buf,
+                c, out + i, outLen - i, itemSet, 1, interactive,
+                (sg->AutoAspect == SW_ONOFF_ON) ? "size noratio" : "size ratio", buf,
                 ((c->set->graph_default.aspect == sg->aspect) && (c->set->graph_default.AutoAspect == sg->AutoAspect)),
                 "The y/x aspect-ratio of graphs");
         i += strlen(out + i);
         p = 1;
-        if (sg->AutoZAspect == SW_ONOFF_ON) ppl_snprintfTrunc(buf, LSTR_LENGTH, "auto");
+        if (sg->AutoZAspect == SW_ONOFF_ON) buf[0] = '\0';
         else ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s", ppl_numericDisplayDefault(c, sg->zaspect, 0));
-        ppl_directive_show3(c, out + i, outLen - i, itemSet, 1, interactive, "size zratio", buf,
+        ppl_directive_show3(c, out + i, outLen - i, itemSet, 1, interactive,
+                            (sg->AutoZAspect == SW_ONOFF_ON) ? "size nozratio" : "size zratio", buf,
                             ((c->set->graph_default.zaspect == sg->zaspect) &&
                              (c->set->graph_default.AutoZAspect == sg->AutoZAspect)),
                             "The z/x aspect-ratio of 3d graphs");
@@ -1425,7 +1428,7 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         if (sg->Vlog == SW_BOOL_TRUE) bufp = "logscale";
         else bufp = "nologscale";
         ppl_snprintfTrunc(buf, LSTR_LENGTH, "v");
-        ppl_snprintfTrunc(buf2, FNAME_LENGTH, "Sets whether the t-axis scales linearly or logarithmically");
+        ppl_snprintfTrunc(buf2, FNAME_LENGTH, "Sets whether the v-axis scales linearly or logarithmically");
         ppl_directive_show3(c, out + i, outLen - i, itemSet, 1, interactive, bufp, buf,
                             (sg->Vlog == c->set->graph_default.Vlog), buf2);
         i += strlen(out + i);
@@ -1551,9 +1554,8 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                 ppl_snprintfTrunc(temp2, sizeof(temp2), "%cformat", "xyzc"[k]);
                 if (l || (ppl_strAutocomplete(word, temp1, 1) >= 0) ||
                     ((j == 1) && (ppl_strAutocomplete(word, temp2, 1) >= 0))) {
-                    if (axisPtr->format != NULL)
-                        ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s ", ((pplExpr *) axisPtr->format)->ascii);
-                    else buf[0] = '\0';
+                    ppl_snprintfTrunc(buf, LSTR_LENGTH, "%s ",
+                                      (axisPtr->format != NULL) ? ((pplExpr *) axisPtr->format)->ascii : "auto");
                     m = strlen(buf);
                     ppl_snprintfTrunc(buf + m, LSTR_LENGTH - m, "%s",
                                       *(char **) ppl_fetchSettingName(&c->errcontext, axisPtr->TickLabelRotation,
@@ -1617,7 +1619,7 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                     ppl_snprintfTrunc(buf, LSTR_LENGTH, "%c%d", "xyzc"[k], j);
                     m = strlen(buf);
                     if (axisPtr->log == SW_BOOL_TRUE)
-                        ppl_snprintfTrunc(buf + m, LSTR_LENGTH - m, " base %d", (int) axisPtr->tics.logBase);
+                        ppl_snprintfTrunc(buf + m, LSTR_LENGTH - m, " %d", (int) axisPtr->tics.logBase);
                     ppl_snprintfTrunc(buf2, FNAME_LENGTH,
                                       "Sets whether the %c%d axis scales linearly or logarithmically", "xyzc"[k], j);
                     ppl_directive_show3(c, out + i, outLen - i, itemSet, 1, interactive, bufp, buf,

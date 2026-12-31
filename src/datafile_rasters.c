@@ -71,6 +71,7 @@ void ppldata_fromFuncs_checkSpecialRaster(const ppl_context *C, pplExpr **fnlist
     char newWord = 1, fail = 0;
     char *buf = msg;
     char *currentFnName = "", *dummyInFunction = NULL;
+    buf[0] = '\0'; // No word has been read yet
     pplObj *funcObjPtr = NULL;
     const pplFunc *funcPtr = NULL;
 
@@ -89,7 +90,7 @@ void ppldata_fromFuncs_checkSpecialRaster(const ppl_context *C, pplExpr **fnlist
             // Accumulate the characters of a word
             if ((isalnum(c)) || (c == '_')) {
                 newWord = 0;
-                buf[pos++] = c;
+                if (pos < LSTR_LENGTH - 1) buf[pos++] = c; // Longer names are truncated
                 continue;
             }
             if ((!newWord) && (pos > 0)) NWords++;

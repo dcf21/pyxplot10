@@ -2399,7 +2399,7 @@ static int ppl_getPlotData(ppl_context *c, parserLine *pl, parserOutput *in, can
                 break;
             }
             long x = (long) round(stk[pos + o].real);
-            if (x > new->EveryList[Nevery]) new->EveryList[Nevery] = x;
+            if ((stk[pos + o].objType == PPLOBJ_NUM) && (x > new->EveryList[Nevery])) new->EveryList[Nevery] = x;
             new->EverySet = ++Nevery;
         }
     }

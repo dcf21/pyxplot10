@@ -1,0 +1,12 @@
+
+Range error:
+
+In piped input, line 14, position 6 below:
+ print ast.Lcdm_z(1.01*age,70,1,0)
+In piped input, line 14, position 10 below:
+
+ ast.Lcdm_z(1.01*age,70,1,0)
+          /|\
+           |
+The function Lcdm_z(t,H0,w_m,w_l) is not defined at the requested point in parameter space.
+

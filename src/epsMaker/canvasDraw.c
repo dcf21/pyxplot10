@@ -466,7 +466,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                           (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
-                                  : "-dGraphicsAlphaBits=0 -dTextAlphaBits=0",
+                                  : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
                           GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "png", 1);
     } else if (termtype == SW_TERMTYPE_JPG) // JPEG terminal
@@ -475,7 +475,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                           GHOSTSCRIPT_COMMAND, GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
-                                  : "-dGraphicsAlphaBits=0 -dTextAlphaBits=0",
+                                  : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
                           GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "jpeg", 1);
     } else if (termtype == SW_TERMTYPE_GIF) // GIF terminal
@@ -493,7 +493,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                           GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
-                                  : "-dGraphicsAlphaBits=0 -dTextAlphaBits=0",
+                                  : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
                           GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "bmp", 1);
     } else if (termtype == SW_TERMTYPE_TIF) // TIF terminal
@@ -502,7 +502,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                           GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
-                                  : "-dGraphicsAlphaBits=0 -dTextAlphaBits=0",
+                                  : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
                           GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "tif", 1);
     } else if (termtype == SW_TERMTYPE_SVG) // SVG terminal

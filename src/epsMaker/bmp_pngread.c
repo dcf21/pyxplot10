@@ -28,6 +28,7 @@
 
 #define _PPL_BMP_PNGREAD_C 1
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -79,6 +80,7 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     // libpng reports errors by jumping back to here
     if (setjmp(png_jmpbuf(png_ptr))) {
         ppl_error(ec, ERR_INTERNAL, -1, -1, "Unexpected error in libpng while trying to decode PNG image file");
+        image->data = NULL; // Do not draw a partially decoded image
         return;
     }
 
@@ -107,6 +109,7 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     }
 
     // Reduce 16-bit channels to 8 bits
+    const int stripped16 = (depth == 16);
     if (depth == 16) {
         if (DEBUG) ppl_log(ec, "Reducing 16 bit per components to 8 bits");
         png_set_strip_16(png_ptr);
@@ -172,6 +175,12 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     // Now rowbytes will reflect what we will get, not what we had originally
     unsigned row_bytes = png_get_rowbytes(png_ptr, info_ptr);
 
+    // Refuse images which are too big to fit in memory, whose size may overflow
+    if (((double) row_bytes) * height > INT_MAX) {
+        ppl_error(ec, ERR_FILE, -1, -1, "PNG image is too large");
+        return;
+    }
+
     // Allocate block of memory for uncompressed image
     image->data = (unsigned char *) ppl_memAlloc(row_bytes * height);
     // Failure to allocate memory is reported as an error
@@ -234,6 +243,12 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
                 image->trans[0] = trans_val->red;
                 image->trans[1] = trans_val->green;
                 image->trans[2] = trans_val->blue;
+            }
+            // The most significant byte was kept when 16-bit channels were reduced to 8 bits
+            if (stripped16) {
+                image->trans[0] = ((image->colour == BMP_COLOUR_RGB) ? trans_val->red : trans_val->gray) >> 8;
+                image->trans[1] = trans_val->green >> 8;
+                image->trans[2] = trans_val->blue >> 8;
             }
         }
     }

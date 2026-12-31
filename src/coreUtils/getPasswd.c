@@ -77,6 +77,9 @@ char *ppl_unixGetLogin(const pplerr_context *context) {
 char *ppl_unixGetHomeDir(pplerr_context *context) {
     char msg[PPL_MSG_LENGTH];
     static char *failover = NULL;
+    // The environment variable HOME takes precedence, as it does in the shell and other programs
+    const char *home = getenv("HOME");
+    if ((home != NULL) && (home[0] == '/') && (strlen(home) < FNAME_LENGTH)) return (char *) home;
     const struct passwd *ptr = UnixGetPwEntry(context);
     // If the user has no entry, guess that their home directory is /home/<login name>, and warn about it once
     if (ptr == NULL) {

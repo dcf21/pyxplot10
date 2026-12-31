@@ -1,0 +1,10 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, damaged GIF and PNG images could make Pyxplot write beyond the end of its buffers, and images
+# which could only be partly read were drawn with whatever size happened to be in memory
+set terminal eps
+set output "image.eps"
+image "damaged_codesize.gif" at 0,0
+image "damaged_short.gif" at 0,0
+image "damaged_size.png" at 0,0
+image "damaged_truncated.png" at 0,0
+print "Pyxplot is still running"

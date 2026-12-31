@@ -1,0 +1,16 @@
+# Before Pyxplot 0.10.0, the show command wrote these settings in forms which the set command rejected or misread
+set calendar input French
+set calendar output Julian
+show calendar
+set logscale x 2
+show logscale
+set grid x2 y3
+show grid
+show xformat
+show c1format
+set calendar input French
+set calendar output Julian
+set logscale x1 2
+set x1format auto horizontal
+set size noratio
+set size nozratio

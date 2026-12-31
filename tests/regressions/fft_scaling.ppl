@@ -1,0 +1,20 @@
+# Before Pyxplot 0.10.0, Fourier transforms took the span of the grid to be one step too short. The results were too
+# small by a factor of (N-1)/N, and their frequencies and phases were wrong by a similar amount
+set numerics complex
+g(x) = exp(-x**2)
+fft [-5:4.9:0.1] f() of g()
+ifft [-5:4.9:0.1] h() of f()
+# The transform of a Gaussian is a Gaussian
+assert abs(f(0) - sqrt(pi)) < 1e-6
+assert abs(f(0.3) - sqrt(pi)*exp(-(pi*0.3)**2)) < 1e-6
+# The inverse transform recovers the function
+assert abs(h(0) - 1) < 1e-6
+assert abs(h(0.5) - exp(-0.25)) < 1e-6
+# Zero may fall between samples
+fft [-5.05:4.95:0.1] f2() of g()
+assert abs(f2(0) - sqrt(pi)) < 1e-6
+assert abs(f2(2/10.1) - sqrt(pi)*exp(-(pi*2/10.1)**2)) < 1e-6
+# A shift in position becomes a phase
+g3(x) = exp(-(x-5)**2)
+fft [0:9.9:0.1] f3() of g3()
+assert abs(f3(0.1) - sqrt(pi)*exp(-(pi*0.1)**2)*exp(-2*pi*i*0.1*5)) < 1e-6

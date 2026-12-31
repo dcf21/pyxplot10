@@ -1,0 +1,12 @@
+
+Numerical error:
+
+In piped input, line 6, position 6 below:
+ print matrix([[1,2],[2,4]]).inv()
+In piped input, line 6, position 25 below:
+
+ matrix([[1,2],[2,4]]).inv()
+                         /|\
+                          |
+The matrix is singular, and so has no inverse.
+

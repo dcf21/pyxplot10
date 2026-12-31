@@ -757,9 +757,10 @@ void ppl_directive_fft(ppl_context *c, parserLine *pl, parserOutput *in, const i
     }
     output->Ndims = Ndims;
     for (i = 0; i < Ndims; i++) { output->XSize[i] = Nsteps[i]; }
-    // Store the span of the grid in each dimension, with its units
+    // Store the span of the grid in each dimension, with its units. Each sample represents an interval of width step, so
+    // the span is one step longer than the distance between the first and last samples.
     for (i = 0; i < Ndims; i++) {
-        pplObjNum(&output->range[i], 0, max[i] - min[i], 0);
+        pplObjNum(&output->range[i], 0, Nsteps[i] * step[i], 0);
         output->range[i].refCount = 1;
         ppl_unitsDimCpy(&output->range[i], &unit[i]);
     }
@@ -772,10 +773,10 @@ void ppl_directive_fft(ppl_context *c, parserLine *pl, parserOutput *in, const i
 
     // Apply normalisation to data and phase-shift it t put zero in the right place
     {
-        int Npos[USING_ITEMS_MAX];
+        double zeroPos[USING_ITEMS_MAX];
         double norm = 1.0;
-        for (i = 0; i < Ndims; i++) norm *= output->range[i].real / Nsteps[i];
-        for (i = 0; i < Ndims; i++) Npos[i] = -min[i] * Nsteps[i] / (max[i] - min[i]); // Position of zero
+        for (i = 0; i < Ndims; i++) norm *= step[i];
+        for (i = 0; i < Ndims; i++) zeroPos[i] = -min[i] / step[i]; // Position of zero, which may be between samples
         // Multiply each sample by the normalisation and by the phase factor for the grid's origin
         for (i = 0; i < Nsamples; i++) {
             double normR = norm;
@@ -783,9 +784,10 @@ void ppl_directive_fft(ppl_context *c, parserLine *pl, parserOutput *in, const i
             k = i;
             // Accumulate the phase factor for each dimension
             for (int l = Ndims - 1; l >= 0; l--) {
-                const double pos = (k % Nsteps[l]);
+                double pos = (k % Nsteps[l]);
                 k /= Nsteps[l];
-                const double angle = (inverse ? -1 : 1) * 2 * M_PI * pos * Npos[l] / Nsteps[l];
+                if (pos > Nsteps[l] / 2) pos -= Nsteps[l]; // The upper half of the grid holds negative frequencies
+                const double angle = (inverse ? -1 : 1) * 2 * M_PI * pos * zeroPos[l] / Nsteps[l];
                 const double normR2 = normR * cos(angle) - normI * sin(angle);
                 const double normI2 = normR * sin(angle) + normI * cos(angle);
                 normR = normR2;
@@ -870,6 +872,7 @@ void ppl_directive_fft(ppl_context *c, parserLine *pl, parserOutput *in, const i
         val.refCount = 1;
         pplObjFunc(&val, 0, 1, funcPtr);
         ppl_objReplace(obj, &val);
+        ppl_garbageObject(&val); // Release this reference to the function, leaving only the variable's copy
     }
 
     // Free copies of data vectors defined within our local context

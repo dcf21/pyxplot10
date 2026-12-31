@@ -666,6 +666,9 @@ dviTFM *dviReadTFM(pplerr_context *ec, FILE *fp, int *err) {
         return NULL;
     }
 
+    // These strings are not present in every file
+    tfm->coding[0] = tfm->family[0] = '\0';
+
     // Read the file header
     for (i = 0; i < 12; i++) ReadLongInt(ec, fp, buff + i, 2);
     tfm->lf = buff[0];

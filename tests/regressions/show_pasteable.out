@@ -1,0 +1,23 @@
+set calendar input   French                   # Selects the historical year in which the transition is made between Julian and Gregorian calendars when dates are being input.
+set calendar output  Julian                   # Selects the historical year in which the transition is made between Julian and Gregorian calendars when displaying dates.
+
+set nologscale       c1                       # Sets whether colors in the colormap plot style, and contours in the contourmap plot style, demark linear or logarithmic intervals.
+set nologscale       c2                       # Sets whether colors in the colormap plot style, and contours in the contourmap plot style, demark linear or logarithmic intervals.
+set nologscale       c3                       # Sets whether colors in the colormap plot style, and contours in the contourmap plot style, demark linear or logarithmic intervals.
+set nologscale       c4                       # Sets whether colors in the colormap plot style, and contours in the contourmap plot style, demark linear or logarithmic intervals.
+set nologscale       t                        # Sets whether the t-axis scales linearly or logarithmically.
+set nologscale       u                        # Sets whether the u-axis scales linearly or logarithmically.
+set nologscale       v                        # Sets whether the v-axis scales linearly or logarithmically.
+set logscale         x1 2                     # Sets whether the x1 axis scales linearly or logarithmically.
+set nologscale       y1                       # Sets whether the y1 axis scales linearly or logarithmically.
+set nologscale       z1                       # Sets whether the z1 axis scales linearly or logarithmically.
+
+set grid             x2                       # Sets the x axis with whose ticks gridlines are associated.
+set grid             y3                       # Sets the y axis with whose ticks gridlines are associated.
+set gridMajColor     grey60                   # The color of the major gridlines on graphs.
+set gridMinColor     grey85                   # The color of the minor gridlines on graphs.
+
+set x1format         auto horizontal          # Format string for the tick labels on the x1 axis.
+
+set c1format         auto horizontal          # Format string for the tick labels on the c1 axis.
+

@@ -31,7 +31,7 @@
 #include <gsl/gsl_const_mksa.h>
 #include <gsl/gsl_integration.h>
 #include <gsl/gsl_math.h>
-#include <gsl/gsl_multimin.h>
+#include <gsl/gsl_roots.h>
 
 #include "defaultObjs/physConstants.h"
 #include "coreUtils/dict.h"
@@ -72,18 +72,20 @@ double __Lcdm_DA_integrand(const double z, void *params) {
 }
 
 //! __Lcdm_t_integrand - The integrand used to compute the age of the Universe at a given redshift in a Lambda-CDM
-//! cosmology, following Carroll & Press, equation (16). Passed to the GSL integration routines.
-//! \param [in] z - Redshift
+//! cosmology, following Carroll & Press, equation (16). Passed to the GSL integration routines. The variable of
+//! integration is ln(1+z), over which the integrand varies smoothly even at very high redshifts.
+//! \param [in] u - The natural logarithm of one plus the redshift
 //! \param [in] params - Pointer to an Lcdm_comm structure holding the cosmological parameters
 //! \return The value of the integrand
 
-double __Lcdm_t_integrand(const double z, void *params) {
+double __Lcdm_t_integrand(const double u, void *params) {
     // The equations for the following are taken from:
     // THE COSMOLOGICAL CONSTANT
     // Sean M. Carroll and William H. Press
     // http://nedwww.ipac.caltech.edu/level5/Carroll/frames.html
     const Lcdm_comm *p = (Lcdm_comm *) params;
-    return pow(1 + z, -1) * pow(pow(1 + z, 2) * (1 + p->OmegaM * z) - z * (2 + z) * p->OmegaL, -0.5); // Equation (16)
+    const double z = expm1(u);
+    return pow(pow(1 + z, 2) * (1 + p->OmegaM * z) - z * (2 + z) * p->OmegaL, -0.5); // Equation (16), with dz=(1+z)du
 }
 
 
@@ -96,6 +98,7 @@ double __Lcdm_t_integrand(const double z, void *params) {
 
 double Lcdm_age(const double H, const double OmegaM, const double OmegaL) {
     const double OmegaA = OmegaM - 0.3 * (OmegaM + OmegaL) + 0.3;
+    if (fabs(1.0 - OmegaA) < 1e-9) return 2.0 / 3.0 / H; // The limit of the expressions below as OmegaA tends to one
     if (OmegaA <= 1.0) return 2.0 / 3.0 / H * gsl_asinh(sqrt(fabs(1.0 - OmegaA) / OmegaA)) / sqrt(fabs(1.0 - OmegaA));
     else return 2.0 / 3.0 / H * asin(sqrt(fabs(1.0 - OmegaA) / OmegaA)) / sqrt(fabs(1.0 - OmegaA));
 }
@@ -150,7 +153,7 @@ double Lcdm_t_from_z(const double z, const double H, const double OmegaM, const 
     gsl_integration_workspace *ws = gsl_integration_workspace_alloc(1000);
     fn.function = &__Lcdm_t_integrand;
     fn.params = &p;
-    gsl_integration_qags(&fn, 1e-8, z, 0, 1e-7, 1000, ws, &result, &error);
+    gsl_integration_qags(&fn, 0, log1p(z), 0, 1e-9, 1000, ws, &result, &error);
     gsl_integration_workspace_free(ws);
     ws = NULL;
 
@@ -158,69 +161,57 @@ double Lcdm_t_from_z(const double z, const double H, const double OmegaM, const 
     return (1 / H) * result;
 }
 
-//! __Lcdm_z_from_t_slave - Cost function minimised by Lcdm_z_from_t(), which is the absolute difference between the
-//! age of the Universe at a trial redshift and the target age
+//! __Lcdm_z_from_t_slave - The function whose root is found by Lcdm_z_from_t(), which is the difference between the
+//! look-back time at a trial redshift and the target look-back time
 //! \param [in] z - The base-10 logarithm of the trial redshift
-//! \param [in] params - Pointer to an Lcdm_comm structure holding the cosmological parameters and the target age
-//! \return The absolute difference between the age at the trial redshift and the target age, in seconds
+//! \param [in] params - Pointer to an Lcdm_comm structure holding the cosmological parameters and the target time
+//! \return The time at the trial redshift minus the target time, as a fraction of the target time
 
 double __Lcdm_z_from_t_slave(const double z, void *params) {
     const Lcdm_comm *p = (Lcdm_comm *) params;
-    return fabs(Lcdm_t_from_z(pow(10.0, z), p->H, p->OmegaM, p->OmegaL) - p->t);
+    return Lcdm_t_from_z(pow(10.0, z), p->H, p->OmegaM, p->OmegaL) / p->t - 1;
 }
 
-//! Lcdm_z_from_t - Compute the redshift at which the Universe had a given age, in a Lambda-CDM cosmology, by
-//! numerically inverting Lcdm_t_from_z()
-//! \param [in] t - The age of the Universe, in seconds
+//! Lcdm_z_from_t - Compute the redshift with a given look-back time, in a Lambda-CDM cosmology, by numerically
+//! inverting Lcdm_t_from_z()
+//! \param [in] t - The look-back time, in seconds
 //! \param [in] H - The Hubble constant, in s^-1
 //! \param [in] OmegaM - The density of matter, as a fraction of the critical density
 //! \param [in] OmegaL - The density of dark energy, as a fraction of the critical density
 //! \return The redshift, or NaN if it could not be computed
 
 double Lcdm_z_from_t(const double t, const double H, const double OmegaM, const double OmegaL) {
-    // The redshift is found by minimising the difference between the requested time and the time at a trial redshift,
-    // searching in log(z) with the golden-section method
+    // The look-back time always increases with redshift, so search for the redshift in log(z) with Brent's method
+    double zMin = -6.0, zMax = 8.0;
     Lcdm_comm p;
-    int iter = 0, max_iter = 100, status;
-    double m;
-    const gsl_min_fminimizer_type *T = gsl_min_fminimizer_goldensection;
-    gsl_min_fminimizer *s;
     gsl_function fn;
 
-    // Times outside the age of the universe have no redshift
-    if ((t <= 0) || (t > Lcdm_age(H, OmegaM, OmegaL))) return GSL_NAN;
+    // Times in the future have no redshift
+    if (t <= 0) return GSL_NAN;
     p.OmegaM = OmegaM;
     p.OmegaL = OmegaL;
     p.H = H;
     p.t = t;
-
-    // Search for log10(z) between -3 and 8, starting at 0
     fn.function = &__Lcdm_z_from_t_slave;
     fn.params = &p;
-    s = gsl_min_fminimizer_alloc(T);
+
+    // Fail if the redshift is not between the limits of the search, e.g. because the time is before the Big Bang
+    if (!((GSL_FN_EVAL(&fn, zMin) <= 0) && (GSL_FN_EVAL(&fn, zMax) >= 0))) return GSL_NAN;
+    gsl_root_fsolver *s = gsl_root_fsolver_alloc(gsl_root_fsolver_brent);
     if (s == NULL) return GSL_NAN;
-    if (gsl_min_fminimizer_set(s, &fn, 0.0, -3.0, 8.0) != GSL_SUCCESS) {
-        // The ages at the trial redshifts could not be computed, or do not bracket a minimum
-        gsl_min_fminimizer_free(s);
-        return GSL_NAN;
+    int status = gsl_root_fsolver_set(s, &fn, zMin, zMax);
+
+    // Iterate until the interval containing the root is small enough
+    for (int iter = 0; (iter < 100) && (status == GSL_SUCCESS); iter++) {
+        status = gsl_root_fsolver_iterate(s);
+        zMin = gsl_root_fsolver_x_lower(s);
+        zMax = gsl_root_fsolver_x_upper(s);
+        if (gsl_root_test_interval(zMin, zMax, 1e-9, 0.0) == GSL_SUCCESS) break;
     }
-
-    // Iterate until the interval containing the minimum is small enough
-    do {
-        iter++;
-        status = gsl_min_fminimizer_iterate(s);
-
-        // The current best estimate, and the interval which contains the minimum
-        m = gsl_min_fminimizer_x_minimum(s);
-        const double a = gsl_min_fminimizer_x_lower(s);
-        const double b = gsl_min_fminimizer_x_upper(s);
-
-        // Stop when the interval is narrower than 0.001 in log10(z)
-        status = gsl_min_test_interval(a, b, 0.001, 0.0);
-    } while ((status == GSL_CONTINUE) && (iter < max_iter));
-    gsl_min_fminimizer_free(s);
+    const double z = gsl_root_fsolver_root(s);
+    gsl_root_fsolver_free(s);
     s = NULL;
-    return pow(10.0, m);
+    return (status == GSL_SUCCESS) ? pow(10.0, z) : GSL_NAN;
 }
 
 // Lambda Cold Dark Matter Cosmology Wrappers

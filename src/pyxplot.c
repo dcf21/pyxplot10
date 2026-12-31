@@ -290,7 +290,7 @@ int main(const int argc, char **argv) {
     // Save GNU Readline history
 #ifdef HAVE_READLINE
     // Save the readline history of interactive sessions
-    if (context->willBeInteractive > 0) {
+    if ((context->willBeInteractive > 0) && (isatty(STDIN_FILENO) == 1)) {
         if (DEBUG) ppl_log(&context->errcontext, "Saving GNU Readline history.");
         if (snprintf(tempdirpath, FNAME_LENGTH, "%s%s%s", context->errcontext.session_default.homedir, PATHLINK,
                      ".pyxplot_history") < FNAME_LENGTH)

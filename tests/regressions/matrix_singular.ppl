@@ -1,0 +1,6 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, the determinants of singular matrices gave an error with recent versions of GSL
+print matrix([[1,2],[2,4]]).det()
+print matrix([[0,0],[3,5]]).det()
+print matrix([[1,2],[3,4]]).det()
+print matrix([[1,2],[2,4]]).inv()

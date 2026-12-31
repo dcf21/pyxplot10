@@ -1,0 +1,48 @@
+
+Type error:
+
+In piped input, line 3, position 6 below:
+ print time.fromCalendar([2020],1,1,0,0,0)
+In piped input, line 3, position 17 below:
+
+ time.fromCalendar([2020],1,1,0,0,0)
+                 /|\
+                  |
+The fromCalendar(year,month,day,hour,min,sec) requires numeric arguments; argument year has type <list>.
+
+
+Type error:
+
+In piped input, line 4, position 6 below:
+ print time.fromCalendar("2020",1,1,0,0,0)
+In piped input, line 4, position 17 below:
+
+ time.fromCalendar("2020",1,1,0,0,0)
+                 /|\
+                  |
+The fromCalendar(year,month,day,hour,min,sec) requires numeric arguments; argument year has type <string>.
+
+
+Type error:
+
+In piped input, line 5, position 6 below:
+ print time.fromCalendar(2020,1,1,sin,0,0)
+In piped input, line 5, position 17 below:
+
+ time.fromCalendar(2020,1,1,sin,0,0)
+                 /|\
+                  |
+The fromCalendar(year,month,day,hour,min,sec) requires numeric arguments; argument hour has type <function>.
+
+
+Type error:
+
+In piped input, line 6, position 6 below:
+ print time.interval(time.fromUnix(0),3)
+In piped input, line 6, position 13 below:
+
+ time.interval(time.fromUnix(0),3)
+             /|\
+              |
+The function interval(t2,t1) requires a date as its second argument; supplied argument had type <number>.
+

@@ -82,6 +82,38 @@
        negative number of bits, or by too many. They now give an error if the
        result is out of range.
      - Raising a unit to the power of nan gave an internal error.
+     - Fourier transforms made by the fft and ifft commands were too small by a
+       factor of (N-1)/N, where N is the number of samples, and had similar
+       errors in their frequencies and phases.
+     - The every modifier could select the wrong rows of data files if some of
+       its values were left out, e.g. every ::::2.
+     - The commands "set size noratio" and "set size nozratio" set an aspect
+       ratio of one, rather than the golden ratio.
+     - Some of the output of the show command could not be pasted back into
+       Pyxplot, or had a different effect when it was.
+     - Bitmap output with the noantialias option failed with recent versions of
+       Ghostscript.
+     - The det() method of matrices gave an error for singular matrices with
+       recent versions of the GSL, rather than returning zero.
+     - ast.Lcdm_t() was inaccurate at very low redshifts, and failed at very
+       high ones; ast.Lcdm_z() was only accurate to around 0.1%; and
+       ast.Lcdm_age() gave an error for flat universes containing only matter.
+     - time.fromCalendar() accepted arguments which were not numbers.
+     - Damaged GIF and PNG images could cause crashes, or be drawn with
+       meaningless sizes, and the transparent colors of PNG images with 16 bits
+       per channel were misread.
+     - Crashes when nan was given where a command needed an integer, e.g. "set
+       style nan lines", and when the names of functions were extremely long.
+     - Redefining functions made by the fft, histogram and interpolate commands
+       leaked memory.
+     - If Pyxplot was killed, its helper process and temporary directory were
+       left behind on systems where orphaned processes are not adopted by
+       process 1.
+     - Pressing CTRL-C at the interactive prompt did not abandon an unfinished
+       block of commands, or a line continued with a backslash.
+     - The environment variable HOME was ignored when looking for configuration
+       files, and the history of interactive commands was rewritten when
+       commands were piped into Pyxplot.
    - The unit planck_impedence has been renamed planck_impedance; the old
      spelling is still accepted.
    - Physical constants have been updated to their CODATA 2022 values, or their

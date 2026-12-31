@@ -169,7 +169,7 @@ void pplfunc_timeInterval(ppl_context *c, pplObj *in, const int nArgs, int *stat
     if (in[1].objType != PPLOBJ_DATE) {
         ppl_funcError(status, errType, errText, ERR_TYPE,
                 "The function %s requires a date as its second argument; supplied argument had type <%s>.",
-                FunctionDescription, pplObjTypeNames[in[0].objType]);
+                FunctionDescription, pplObjTypeNames[in[1].objType]);
         return;
     }
     pplObjNum(&OUTPUT, 0, in[0].real - in[1].real, 0);

@@ -1,0 +1,8 @@
+set size noratio                              # The y/x aspect-ratio of graphs.
+set size zratio      3                        # The z/x aspect-ratio of 3d graphs.
+set width            80 mm                    # The width of graphs.
+
+set size noratio                              # The y/x aspect-ratio of graphs.
+set size nozratio                             # The z/x aspect-ratio of 3d graphs.
+set width            80 mm                    # The width of graphs.
+
