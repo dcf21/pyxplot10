@@ -88,6 +88,8 @@ installed:
   command-line interface.
 - libkpathsea -- required to efficiently find the fonts used by LaTeX. Without
   it, Pyxplot uses the kpsewhich program, which is part of TeX Live, instead.
+- pdftocairo -- required for Pyxplot to be able to produce svg files. It is part
+  of the Poppler package.
 - wget -- required for Pyxplot to be able to plot datafiles directly from the
   Internet.
 
@@ -101,13 +103,13 @@ Debian and Ubuntu users can find the above software in the following packages
 
 gcc, ghostscript, gv, imagemagick, libc6-dev, libcfitsio-dev, libfftw3-dev,
 libgsl-dev, libkpathsea-dev, libpng-dev, libreadline-dev, libxml2-dev, make,
-pkgconf, texlive-fonts-extra, texlive-fonts-recommended, texlive-latex-extra,
-texlive-latex-recommended, wget, zlib1g-dev.
+pkgconf, poppler-utils, texlive-fonts-extra, texlive-fonts-recommended,
+texlive-latex-extra, texlive-latex-recommended, wget, zlib1g-dev.
 
 These packages may be installed from a command prompt by typing, all on one
 line:
 
-sudo apt-get install gcc ghostscript gv imagemagick libc6-dev libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev libpng-dev libreadline-dev libxml2-dev make pkgconf texlive-fonts-extra texlive-fonts-recommended texlive-latex-extra texlive-latex-recommended wget zlib1g-dev
+sudo apt-get install gcc ghostscript gv imagemagick libc6-dev libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev libpng-dev libreadline-dev libxml2-dev make pkgconf poppler-utils texlive-fonts-extra texlive-fonts-recommended texlive-latex-extra texlive-latex-recommended wget zlib1g-dev
 
 Users of Ubuntu 26.04 need to change the system's AppArmor security settings
 for Pyxplot to be able to display plots on the screen. Ubuntu 26.04 confines
@@ -135,7 +137,7 @@ FEDORA
 Fedora users can find the above software in the following packages (names
 checked against Fedora 43 and 44):
 
-sudo dnf install cfitsio-devel fftw-devel gcc ghostscript gsl-devel gv ImageMagick libpng-devel libxml2-devel make pkgconf-pkg-config readline-devel texlive-latex texlive-lib-devel wget2-wget zlib-ng-compat-devel
+sudo dnf install cfitsio-devel fftw-devel gcc ghostscript gsl-devel gv ImageMagick libpng-devel libxml2-devel make pkgconf-pkg-config poppler-utils readline-devel texlive-latex texlive-lib-devel wget2-wget zlib-ng-compat-devel
 
 If LaTeX reports that packages or fonts are missing, install a larger TeX Live
 scheme, e.g. texlive-scheme-medium.
@@ -145,7 +147,7 @@ MACOS
 Users of MacOS can find the above software in the following MacPorts packages:
 
 cfitsio, fftw-3, ghostscript, gsl, gv, ImageMagick, libpng, libxml2,
-pkgconfig, readline, texlive, wget, zlib.
+pkgconfig, poppler, readline, texlive, wget, zlib.
 
 It may then be necessary to run the command
 
@@ -156,7 +158,7 @@ an X server such as XQuartz to display plots.
 
 Alternatively, users of Homebrew can install the software by typing:
 
-brew install cfitsio fftw ghostscript gsl imagemagick libpng libxml2 pkgconf readline texlive wget
+brew install cfitsio fftw ghostscript gsl imagemagick libpng libxml2 pkgconf poppler readline texlive wget
 
 and then, before running the configure script below:
 

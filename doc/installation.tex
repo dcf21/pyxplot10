@@ -81,6 +81,7 @@ also be installed:
 \item gunzip \index{gunzip} -- required for Pyxplot to be able to plot compressed \datafile s in {\tt .gz} format.
 \item The Gnu Readline Library (version 5+) \index{readline} -- required for Pyxplot to be able to provide tab completion and command histories in Pyxplot's interactive command-line interface.
 \item libkpathsea \index{libkpathsea} -- required to efficiently find the fonts used by \latexdcf. Without it, Pyxplot uses the {\tt kpsewhich} program, which is part of TeX Live, instead.
+\item pdftocairo \index{pdftocairo} -- required for Pyxplot to be able to produce {\tt svg} files. It is part of the Poppler package.
 \item wget \index{wget} -- required for Pyxplot to be able to plot \datafile s directly from the Internet.
 \end{itemize}
 \vspace{0.5cm}
@@ -105,8 +106,8 @@ Linux}\index{installation!under Debian}\index{installation!under Ubuntu}
 \vspace{2mm}
 \noindent {\tt gcc}, {\tt ghostscript}, {\tt gv}, {\tt imagemagick}, {\tt libc6-dev}, {\tt libcfitsio-dev},\newline
 \noindent {\tt libfftw3-dev}, {\tt libgsl-dev}, {\tt libkpathsea-dev}, {\tt libpng-dev},\newline
-\noindent {\tt libreadline-dev}, {\tt libxml2-dev}, {\tt make}, {\tt pkgconf}, {\tt texlive-fonts-extra},\newline
-\noindent {\tt texlive-fonts-recommended}, {\tt texlive-latex-extra},\newline
+\noindent {\tt libreadline-dev}, {\tt libxml2-dev}, {\tt make}, {\tt pkgconf}, {\tt poppler-utils},\newline
+\noindent {\tt texlive-fonts-extra}, {\tt texlive-fonts-recommended}, {\tt texlive-latex-extra},\newline
 \noindent {\tt texlive-latex-recommended}, {\tt wget}, {\tt zlib1g-dev}.
 \vspace{2mm}
 
@@ -116,7 +117,7 @@ Linux}\index{installation!under Debian}\index{installation!under Ubuntu}
 sudo apt-get install gcc ghostscript gv imagemagick libc6-dev
        libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev
        libpng-dev libreadline-dev libxml2-dev make pkgconf
-       texlive-fonts-extra texlive-fonts-recommended
+       poppler-utils texlive-fonts-extra texlive-fonts-recommended
        texlive-latex-extra texlive-latex-recommended wget
        zlib1g-dev
 \end{verbatim}
@@ -161,8 +162,8 @@ and~44.}:
 \begin{verbatim}
 sudo dnf install cfitsio-devel fftw-devel gcc ghostscript
        gsl-devel gv ImageMagick libpng-devel libxml2-devel make
-       pkgconf-pkg-config readline-devel texlive-latex
-       texlive-lib-devel wget2-wget zlib-ng-compat-devel
+       pkgconf-pkg-config poppler-utils readline-devel
+       texlive-latex texlive-lib-devel wget2-wget zlib-ng-compat-devel
 \end{verbatim}
 
 \noindent If \latexdcf\ reports that packages or fonts are missing, a larger
@@ -175,7 +176,7 @@ Users of MacOS can find the above software in the following MacPorts packages:
 
 \vspace{2mm}
 \noindent {\tt cfitsio}, {\tt fftw-3}, {\tt ghostscript}, {\tt gsl}, {\tt gv}, {\tt ImageMagick}, {\tt libpng},\newline
-\noindent {\tt libxml2}, {\tt pkgconfig}, {\tt readline}, {\tt texlive}, {\tt wget}, {\tt zlib}.
+\noindent {\tt libxml2}, {\tt pkgconfig}, {\tt poppler}, {\tt readline}, {\tt texlive}, {\tt wget}, {\tt zlib}.
 \vspace{2mm}
 
 It may then be necessary to run the command
@@ -190,7 +191,7 @@ typing:
 
 \begin{verbatim}
 brew install cfitsio fftw ghostscript gsl imagemagick libpng
-       libxml2 pkgconf readline texlive wget
+       libxml2 pkgconf poppler readline texlive wget
 \end{verbatim}
 
 \noindent and then, before running the {\tt configure} script below:

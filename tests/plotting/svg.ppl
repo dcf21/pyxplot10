@@ -1,0 +1,26 @@
+# The svg terminal draws vector graphics, with the same size, colors and transparency as Pyxplot's other output. The
+# program pdftocairo, on which it relies, is optional.
+have_pdftocairo = os.system("which pdftocairo > /dev/null 2>&1") == 0
+if have_pdftocairo {
+ set multiplot
+ set term svg
+ set output "canvas.svg"
+ set nodisplay
+ box from 0,0 to 4,2 with color null fillcolor rgb(1,0,0)
+ box from 1,1 to 3,2 with color null fillcolor rgb(0,0,1,0.5)
+ text "Label" at 2,0.5
+ set display
+ refresh
+ svg = open("canvas.svg").read()
+ assert svg.find("<svg") >= 0 "Output was not an svg file"
+ assert svg.find("rgb(100%, 0%, 0%)") >= 0 "Red box was missing"
+ assert svg.find("fill-opacity=\"0.5") >= 0 "Transparent box was missing"
+ assert svg.find("<image") < 0 "Vector graphics were converted to a bitmap"
+
+ # The canvas is 4cm by 2cm, plus a small margin on each side
+ size = svg[svg.find("viewBox")+9:].split()
+ height = size[3][:size[3].find("\"")]
+ pt = unit(inch) / 72
+ assert (types.number(size[2])*pt > 4*unit(cm)) and (types.number(size[2])*pt < 4.5*unit(cm)) "Output had the wrong width"
+ assert (types.number(height)*pt > 2*unit(cm)) and (types.number(height)*pt < 2.5*unit(cm)) "Output had the wrong height"
+}

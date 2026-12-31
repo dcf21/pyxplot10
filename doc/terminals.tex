@@ -135,7 +135,7 @@ The following table lists the effects which each of these settings has:
 {\tt pdf} & As above, but produces pdf output.\index{pdf output}\\
 {\tt png} & As above, but produces a png image. This is a bitmap graphics terminal.\index{png output}\\
 {\tt postscript} & As above, but sends output to a PostScript file.\index{PostScript output}\\
-{\tt svg} & As above, but produces an svg image.\footnote{The {\tt svg} output terminal is experimental and may be unstable. It relies upon the use of the {\tt svg} output device in Ghostscript, which may not be present on all systems.}\index{svg output}\\
+{\tt svg} & As above, but produces an svg image.\footnote{The {\tt svg} output terminal requires the program {\tt pdftocairo}, which is part of the Poppler package, to have been present when Pyxplot was installed.}\index{svg output}\\
 {\tt tiff} & As above, but produces a tiff image. This is a bitmap graphics terminal.\index{tiff output}\\
 {\tt color} & Allows datasets to be plotted in color. Automatically they will be displayed in a series of different colors, or alternatively colors may be specified using the {\tt with color} plot modifier (see below). {\bf [default]}\index{color output}\\
 {\tt colour} & Equivalent British spelling of the above. \\

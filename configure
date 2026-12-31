@@ -124,7 +124,22 @@ else
  echo "NO" ; echo "ERROR: Required program ghostscript could not be found." >&2 ; exit
 fi
 
-# 8. FIND GHOSTVIEW
+# 8. CHECK FOR PDFTOCAIRO
+
+echo $ECHO_N "Checking for pdftocairo        ............. $ECHO_C"
+whichout=`which pdftocairo 2> conf.stderr`
+rm -f conf.*
+if test "`echo $whichout | sed 's/\([a-z]*\).*/\1/'`" = "no" ; then whichout="" ; fi
+if test "$whichout" != "" ; then
+ echo "YES"
+ echo "PDFTOCAIRO_COMMAND=${whichout}" >> Makefile
+else
+ echo "NO"
+ echo "PDFTOCAIRO_COMMAND=/bin/false" >> Makefile
+ echo "WARNING: pdftocairo could not be found. Installation will proceed, but Pyxplot will not be able to produce svg files." >&2
+fi
+
+# 9. FIND GHOSTVIEW
 
 echo $ECHO_N "Checking for ghostview         ............. $ECHO_C"
 whichout_gv=`which gv 2> conf.stderr`
@@ -149,7 +164,7 @@ else
  echo "GV_OPT=--" >> Makefile
 fi
 
-# 9. FIND GGV
+# 10. FIND GGV
 
 echo $ECHO_N "Checking for ggv               ............. $ECHO_C"
 whichout_ggv=`which ggv 2> conf.stderr`
@@ -163,7 +178,7 @@ else
  echo "GGV_COMMAND=/bin/false" >> Makefile
 fi
 
-# 10. FIND MAKE
+# 11. FIND MAKE
 
 echo $ECHO_N "Checking for GNU make          ............. $ECHO_C"
 whichout_make=`which make 2> conf.stderr`
@@ -185,7 +200,7 @@ else
  exit
 fi
 
-# 11. CHECK TO SEE WHETHER THIS SYSTEM HAS GCC INSTALLED
+# 12. CHECK TO SEE WHETHER THIS SYSTEM HAS GCC INSTALLED
 
 echo $ECHO_N "Checking for gcc               ............. $ECHO_C"
 whichout=`which gcc 2> conf.stderr`
@@ -197,7 +212,7 @@ else
  echo "NO" ; echo "ERROR: Required program gcc could not be found." >&2 ; exit
 fi
 
-# 12. CHECK TO SEE WHETHER THIS SYSTEM HAS GNU READLINE HEADERS
+# 13. CHECK TO SEE WHETHER THIS SYSTEM HAS GNU READLINE HEADERS
 
 echo $ECHO_N "Checking for libreadline-dev   ............. $ECHO_C"
 if printf '#include <stdio.h>\n#include <readline/readline.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -213,7 +228,7 @@ else
  echo "LINK_READLINE=" >> Makefile
 fi
 
-# 13. CHECK TO SEE WHETHER THIS SYSTEM HAS CFITSIO HEADERS
+# 14. CHECK TO SEE WHETHER THIS SYSTEM HAS CFITSIO HEADERS
 
 echo $ECHO_N "Checking for libcfitsio-dev    ............. $ECHO_C"
 if printf '#include <fitsio.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -229,7 +244,7 @@ else
  echo "LINK_FITSIO=" >> Makefile
 fi
 
-# 14. CHECK TO SEE WHETHER THIS SYSTEM HAS GSL HEADERS
+# 15. CHECK TO SEE WHETHER THIS SYSTEM HAS GSL HEADERS
 
 echo $ECHO_N "Checking for libgsl0-dev       ............. $ECHO_C"
 if printf '#include <gsl/gsl_version.h>\nint main() { return 0; }\n' | gcc `gsl-config --cflags` -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -255,7 +270,7 @@ else
  exit
 fi
 
-# 15. CHECK TO SEE WHETHER THIS SYSTEM HAS FFTW HEADERS
+# 16. CHECK TO SEE WHETHER THIS SYSTEM HAS FFTW HEADERS
 
 echo $ECHO_N "Checking for libfftw3-dev      ............. $ECHO_C"
 if printf '#include <fftw3.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -295,7 +310,7 @@ else
  echo "OPENMP=" >> Makefile
 fi
 
-# 16. CHECK TO SEE WHETHER THIS SYSTEM HAS LIBXML2 HEADERS
+# 17. CHECK TO SEE WHETHER THIS SYSTEM HAS LIBXML2 HEADERS
 
 echo $ECHO_N "Checking for libxml2-dev       ............. $ECHO_C"
 if pkg-config --exists libxml-2.0 ; then
@@ -306,7 +321,7 @@ else
  exit
 fi
 
-# 17. CHECK TO SEE WHETHER THIS SYSTEM HAS LIBPNG HEADERS
+# 18. CHECK TO SEE WHETHER THIS SYSTEM HAS LIBPNG HEADERS
 
 echo $ECHO_N "Checking for libpng-dev        ............. $ECHO_C"
 if printf '#include <stdlib.h>\n#include <stdio.h>\n#include <png.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -320,7 +335,7 @@ else
  exit
 fi
 
-# 18. CHECK TO SEE WHETHER THIS SYSTEM HAS KPATHSEA HEADERS
+# 19. CHECK TO SEE WHETHER THIS SYSTEM HAS KPATHSEA HEADERS
 
 echo $ECHO_N "Checking for libkpathsea-dev   ............. $ECHO_C"
 if printf '#include <stdlib.h>\n#include <stdio.h>\n#include <kpathsea/kpathsea.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
@@ -349,7 +364,7 @@ else
  fi
 fi
 
-# 19. OUTPUT MAKEFILE
+# 20. OUTPUT MAKEFILE
 
 cat Makefile.skel >> Makefile
 

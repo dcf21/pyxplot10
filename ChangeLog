@@ -8,6 +8,9 @@
        of memory on startup.
      - The commands "unset unit preferred" and "unset unit of" did not work.
      - The help text for several functions gave incorrect names.
+     - The svg terminal did not work with recent versions of Ghostscript,
+       which cannot produce svg files. It now uses the program pdftocairo
+       instead, which needs to be present when Pyxplot is installed.
      - Several memory errors, including a use-after-free in the histogram
        command.
      - Crashes in the conjugate() function, in pie charts of unlabelled data

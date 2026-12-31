@@ -605,9 +605,24 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "tif", 1);
     } else if (termtype == SW_TERMTYPE_SVG) // SVG terminal
     {
-        ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=svg -sOutputFile=%s %s > /dev/null 2> /dev/null",
-                          GHOSTSCRIPT_COMMAND, gsFlags, GSOutputTemp, comm.EPSFilename);
-        convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "svg", 0);
+        // Recent versions of Ghostscript cannot produce svg files, so make a pdf file and convert that
+        if (strcmp(PDFTOCAIRO_COMMAND, "/bin/false") == 0) {
+            ppl_error(&c->errcontext, ERR_GENERIC, -1, -1,
+                      "The svg terminal requires the program pdftocairo, which was not found when Pyxplot was installed. It is part of the poppler-utils package. Pyxplot must be reinstalled once it is available.");
+        } else {
+            char pdfTemp[FNAME_LENGTH + 8];
+            snprintf(pdfTemp, sizeof(pdfTemp), "%s.pdf", GSOutputTemp);
+            ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=pdfwrite -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
+                              gsFlags, pdfTemp, comm.EPSFilename);
+            if (system(msg) != 0) {
+                ppl_error(&c->errcontext, ERR_GENERIC, -1, -1,
+                          "Error encountered whilst using ghostscript to generate svg output");
+            } else {
+                ppl_snprintfTrunc(msg, sizeof(msg), "%s -svg %s %s", PDFTOCAIRO_COMMAND, pdfTemp, GSOutputTemp);
+                convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "pdftocairo", "svg", 0);
+            }
+            remove(pdfTemp);
+        }
     }
 
     // Return to user's current working directory

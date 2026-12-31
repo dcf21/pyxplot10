@@ -3235,9 +3235,9 @@ supports using this command.
 The following graphical formats are supported:  {\tt X11\_\-single\-Window},
 {\tt X11\_\-multi\-Window}, {\tt X11\_\-persist}, {\tt bmp}, {\tt eps}, {\tt
 gif}, {\tt jpeg}, {\tt pdf}, {\tt png}, {\tt postscript}, {\tt
-svg}\footnote{The {\tt svg} output terminal is experimental and may be
-unstable. It relies upon the use of the {\tt svg} output device in Ghostscript,
-which may not be present on all systems.}, {\tt tiff}.  To select one of these
+svg}\footnote{The {\tt svg} output terminal requires the program {\tt
+pdftocairo}, which is part of the Poppler package, to have been present when
+Pyxplot was installed.}, {\tt tiff}.  To select one of these
 formats, simply type the name of the desired format after the {\tt set
 terminal} command. To obtain more details on each, see the subtopics below.
 The following settings, which can also be typed following the {\tt set
