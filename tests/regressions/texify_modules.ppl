@@ -1,0 +1,6 @@
+# Calling an object which is not a function, such as a module, used to cause a crash when the expression was written in
+# LaTeX
+print texify("random()")
+print texify("random(x)")
+print texify("time(2*x)+os(x)")
+print texify("random.random()")

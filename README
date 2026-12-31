@@ -127,7 +127,8 @@ echo 'include <abstractions/X>' | sudo tee -a /etc/apparmor.d/local/gs
 sudo apparmor_parser -r /etc/apparmor.d/gs
 
 Alternatively, Pyxplot can be told to use a viewer which does not run the
-Ghostscript executable, e.g. by typing "set viewer okular" within Pyxplot.
+Ghostscript executable, e.g. by typing "set viewer okular" within Pyxplot. Plots
+which use transparent colors can also be displayed in this way.
 
 FEDORA
 

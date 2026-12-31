@@ -415,6 +415,7 @@ void eps_pie_RenderEPS(EPSComm *x) {
                 ww.fillcolor2 = c->set->palette2_current[m];
                 ww.fillcolor3 = c->set->palette3_current[m];
                 ww.fillcolor4 = c->set->palette4_current[m];
+                ww.fillcolorAlpha = c->set->paletteA_current[m];
                 ww.USEfillcolor = 0;
                 ww.USEfillcolor1234 = 1;
             }
@@ -486,6 +487,7 @@ void eps_pie_RenderEPS(EPSComm *x) {
         ww_txt.color2 = x->current->settings.TextColor2;
         ww_txt.color3 = x->current->settings.TextColor3;
         ww_txt.color4 = x->current->settings.TextColor4;
+        ww_txt.colorAlpha = x->current->settings.TextColorAlpha;
         ww_txt.USEcolor1234 = 1;
     }
     eps_core_SetColor(x, &ww_txt, 1);
@@ -658,6 +660,7 @@ void eps_pie_RenderEPS(EPSComm *x) {
                             ww.fillcolor2 = c->set->palette2_current[m];
                             ww.fillcolor3 = c->set->palette3_current[m];
                             ww.fillcolor4 = c->set->palette4_current[m];
+                            ww.fillcolorAlpha = c->set->paletteA_current[m];
                             ww.USEfillcolor = 0;
                             ww.USEfillcolor1234 = 1;
                         }

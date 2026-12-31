@@ -114,8 +114,10 @@ static void convertToFinalFormat(ppl_context *c, const EPSComm *comm, const char
         const char *src = tempOut;
         // Invert the colors of bitmap output if requested
         if (canInvert && (c->set->term_current.TermInvert == SW_ONOFF_ON)) {
-            // Run convert to negate image
-            ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -negate %s", CONVERT_COMMAND, tempOut, tempNegated);
+            // Run convert to negate the colors of the image. By default, ImageMagick 7 would also negate its
+            // transparency.
+            ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -channel RGB -negate +channel %s", CONVERT_COMMAND, tempOut,
+                              tempNegated);
             // Report a failure of ImageMagick
             if (system(msg) != 0) {
                 ppl_snprintfTrunc(msg, sizeof(msg),
@@ -163,8 +165,30 @@ static char *EPS_PROLOG_TEXT = "\
 static char *PS_PROLOG_TEXT = "\
 ";
 
+// Postscript definitions used when anything on the canvas is partially transparent. Transparency is not part of the
+// postscript language, but Ghostscript has extensions which provide it, if it is run with -dALLOWPSTRANSPARENCY. Other
+// interpreters draw everything opaque. If a canvas is included within another, only the outermost starts the
+// compositing of transparent objects.
+static char *TRANSPARENCY_PROLOG_TEXT = "\
+/pplTransparent where                                 % pplTransparent: is transparency available?\n\
+ {pop /pplCompositor false def}                       % pplCompositor: do we need to start compositing?\n\
+ {/.pushpdf14devicefilter where\n\
+   {pop /.setfillconstantalpha where {pop true} {/.setopacityalpha where {pop true} {false} ifelse} ifelse}\n\
+   {false} ifelse\n\
+  dup /pplTransparent exch def /pplCompositor exch def\n\
+ } ifelse\n\
+/pplsetalpha                                          % Set the opacity of everything drawn: 0=transparent, 1=opaque\n\
+ pplTransparent\n\
+  {/.setfillconstantalpha where\n\
+    {pop {dup .setfillconstantalpha .setstrokeconstantalpha}}\n\
+    {{.setopacityalpha}} ifelse\n\
+  } {{pop}} ifelse bind def\n\
+";
+
 // Standard command-line flags to pass to ghostscript
 static char *GHOSTSCRIPT_STANDARD_FLAGS = "-dQUIET -dSAFER -P- -dBATCH -dNOPAUSE -dEPSCrop";
+static char *GHOSTSCRIPT_TRANSPARENT_FLAGS =
+        "-dQUIET -dSAFER -P- -dBATCH -dNOPAUSE -dEPSCrop -dALLOWPSTRANSPARENCY"; // Used if anything is transparent
 
 // Table of the functions we call for each phase of the canvas drawing process for different object types
 static void (*ArrowHandlers[])(EPSComm *) = {NULL, NULL, NULL, NULL, NULL, eps_arrow_RenderEPS, NULL};
@@ -188,6 +212,22 @@ static void (*TextHandlers[])(EPSComm *) = {NULL, NULL, NULL, eps_text_YieldUpTe
 static void (*AfterHandlers[])(EPSComm *) = {NULL, NULL, NULL, canvas_CallLaTeX, canvas_MakeEPSBuffer, canvas_EPSWrite,
                                              NULL};
 
+
+//! viewerIsGhostview - Test whether postscript files are displayed on the screen by ghostview
+//! \param [in] term - The settings of the current terminal
+//! \return One if the viewer is ghostview, or zero otherwise
+
+static int viewerIsGhostview(const pplset_terminal *term) {
+    // The automatically chosen viewer
+    if (term->viewer != SW_VIEWER_CUSTOM) return (term->viewer == SW_VIEWER_GV);
+
+    // A command given by the user. Test the name of the program, without its path or any options.
+    const char *name = term->ViewerCmd;
+    const char *const end = name + strcspn(name, " ");
+    for (const char *p = name; p < end; p++)
+        if (*p == '/') name = p + 1;
+    return (end - name == 2) && (strncmp(name, "gv", 2) == 0);
+}
 
 //! ppl_canvas_draw - Render the multiplot canvas to the current output terminal. Each canvas item is rendered in
 //! several passes: data are read, text is collected and typeset with LaTeX, and then postscript is written, before
@@ -325,6 +365,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     comm.LastPSColor[0] = '\0';
     comm.CurrentColor[0] = '\0';
     comm.CurrentFillColor[0] = '\0';
+    comm.transparencyUsed = 0;
     comm.LastLinewidth = -1.0;
     comm.LastLinetype = 0;
     comm.LaTeXpageno = 0; // Used to count items off as we render them to postscript
@@ -402,6 +443,15 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
         } // The failure of a canvas-wide handler is fatal
     }
 
+    // The options to pass to ghostscript, if it is used to convert the output
+    const char *const gsFlags = comm.transparencyUsed ? GHOSTSCRIPT_TRANSPARENT_FLAGS : GHOSTSCRIPT_STANDARD_FLAGS;
+
+    // Warn that transparency will be lost if the output is viewed as postscript
+    if (comm.transparencyUsed && ((termtype == SW_TERMTYPE_EPS) || (termtype == SW_TERMTYPE_PS)))
+        ppl_warning(
+                &c->errcontext, ERR_GENERIC,
+                "This canvas uses transparency, which is not part of the postscript language. It will appear opaque in most postscript viewers. To keep the transparency, use another terminal, such as pdf or png.");
+
     // Now convert eps output to bitmaped graphics if requested
     if ((termtype == SW_TERMTYPE_X11S) || (termtype == SW_TERMTYPE_X11M) ||
         (termtype == SW_TERMTYPE_X11P)) // X11 terminals
@@ -417,6 +467,29 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                     &c->errcontext, ERR_GENERIC, -1, -1,
                     "An attempt is being made to use an X11 terminal for output, but your DISPLAY environment variable is not set; there is no accessible X11 display.");
         } else {
+            const char *viewerFile = comm.EPSFilename; // The file to give to the viewer
+            const char *viewerFlags = ""; // Additional options to give to the viewer
+            char viewerFileTemp[FNAME_LENGTH + 8];
+            // If the canvas uses transparency, ghostview needs to tell Ghostscript to turn on its transparency
+            // extensions
+            if (comm.transparencyUsed && viewerIsGhostview(&c->set->term_current))
+                viewerFlags = " " GHOSTVIEW_OPT "arguments=-dALLOWPSTRANSPARENCY";
+            // Other postscript viewers have no such option, but most can also display pdf files, so give them one
+            else if (comm.transparencyUsed && (c->set->term_current.viewer == SW_VIEWER_CUSTOM)) {
+                ppl_snprintfTrunc(viewerFileTemp, sizeof(viewerFileTemp), "%s", comm.EPSFilename);
+                char *const extension = strrchr(viewerFileTemp, '.');
+                if (extension != NULL) strcpy(extension, ".pdf");
+                ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=pdfwrite -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
+                                  gsFlags, viewerFileTemp, comm.EPSFilename);
+                // If the conversion fails, display the postscript file, in which everything is opaque
+                if ((extension != NULL) && (system(msg) == 0)) {
+                    viewerFile = viewerFileTemp;
+                    remove(comm.EPSFilename);
+                } else
+                    ppl_warning(
+                            &c->errcontext, ERR_GENERIC,
+                            "Could not convert this canvas to pdf format, and so transparent items will appear opaque on the screen.");
+            }
             // In non-interactive sessions, windows which close when Pyxplot exits would be useless, so use X11_persist
             // instead
             if (!c->willBeInteractive) {
@@ -436,13 +509,17 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                 else if (termtype == SW_TERMTYPE_X11P) CSPCommand = 2;
             }
             if (c->set->term_current.viewer == SW_VIEWER_GV)
-                ppl_snprintfTrunc(msg, sizeof(msg), "%d%s %swatch %s\n", CSPCommand, GHOSTVIEW_COMMAND, GHOSTVIEW_OPT,
-                                  comm.EPSFilename);
+                ppl_snprintfTrunc(msg, sizeof(msg), "%d%s%s %swatch %s\n", CSPCommand, GHOSTVIEW_COMMAND, viewerFlags,
+                                  GHOSTVIEW_OPT, viewerFile);
             else if (c->set->term_current.viewer == SW_VIEWER_GGV)
-                ppl_snprintfTrunc(msg, sizeof(msg), "%d%s --watch %s\n", CSPCommand, GGV_COMMAND, comm.EPSFilename);
-            else
-                ppl_snprintfTrunc(msg, sizeof(msg), "%d%s %s\n", CSPCommand, c->set->term_current.ViewerCmd,
-                                  comm.EPSFilename);
+                ppl_snprintfTrunc(msg, sizeof(msg), "%d%s --watch %s\n", CSPCommand, GGV_COMMAND, viewerFile);
+            else {
+                // Place additional options before the user's own, so that the user's take precedence
+                const char *const viewer = c->set->term_current.ViewerCmd;
+                const int nameLen = (int) strcspn(viewer, " ");
+                ppl_snprintfTrunc(msg, sizeof(msg), "%d%.*s%s%s %s\n", CSPCommand, nameLen, viewer, viewerFlags,
+                                  viewer + nameLen, viewerFile);
+            }
             pplcsp_sendCommand(c, msg);
 
             // Pause after launching an X11 ghostview viewer to give stderr error messages a moment to come back to us
@@ -456,12 +533,12 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     } else if (termtype == SW_TERMTYPE_PDF) // PDF terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=pdfwrite -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
-                          GHOSTSCRIPT_STANDARD_FLAGS, GSOutputTemp, comm.EPSFilename);
+                          gsFlags, GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "pdf", 0);
     } else if (termtype == SW_TERMTYPE_PNG) // PNG terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=%s -r%d %s -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
-                          GHOSTSCRIPT_STANDARD_FLAGS,
+                          gsFlags,
                           (c->set->term_current.TermTransparent == SW_ONOFF_ON) ? "pngalpha" : "png16m",
                           (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
@@ -472,7 +549,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     } else if (termtype == SW_TERMTYPE_JPG) // JPEG terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=jpeg -dJPEGQ=100 -r%d %s -sOutputFile=%s %s",
-                          GHOSTSCRIPT_COMMAND, GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
+                          GHOSTSCRIPT_COMMAND, gsFlags, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
                                   : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
@@ -480,17 +557,36 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "jpeg", 1);
     } else if (termtype == SW_TERMTYPE_GIF) // GIF terminal
     {
+        const char *gifSource = comm.EPSFilename; // The file from which ImageMagick makes the gif
+        char gifSourceTemp[FNAME_LENGTH + 8];
+        // ImageMagick runs Ghostscript without the option which allows transparency, so if the canvas uses it, convert
+        // the canvas to a png image first
+        if (comm.transparencyUsed) {
+            snprintf(gifSourceTemp, sizeof(gifSourceTemp), "%s.png", GSOutputTemp);
+            ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=%s -r%d %s -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
+                              gsFlags, (c->set->term_current.TermTransparent == SW_ONOFF_ON) ? "pngalpha" : "png16m",
+                              (int) floor(c->set->term_current.dpi),
+                              (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
+                                      ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
+                                      : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
+                              gifSourceTemp, comm.EPSFilename);
+            if (system(msg) == 0) gifSource = gifSourceTemp;
+            else
+                ppl_error(&c->errcontext, ERR_GENERIC, -1, -1,
+                          "Error encountered whilst using ghostscript to generate gif output");
+        }
         // ImageMagick settings, such as the resolution, precede the input file, and operators follow it
         ppl_snprintfTrunc(
                 msg, sizeof(msg), "%s -density %d %s %s %s %s", CONVERT_COMMAND, (int) floor(c->set->term_current.dpi),
-                (c->set->term_current.TermAntiAlias == SW_ONOFF_ON) ? "-antialias" : "+antialias", comm.EPSFilename,
+                (c->set->term_current.TermAntiAlias == SW_ONOFF_ON) ? "-antialias" : "+antialias", gifSource,
                 (c->set->term_current.TermTransparent == SW_ONOFF_ON) ? "-alpha activate" : "-alpha deactivate",
                 GSOutputTemp);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ImageMagick", "gif", 1);
+        if (gifSource != comm.EPSFilename) remove(gifSource);
     } else if (termtype == SW_TERMTYPE_BMP) // BMP terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=bmp16m -r%d %s -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
-                          GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
+                          gsFlags, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
                                   : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
@@ -499,7 +595,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     } else if (termtype == SW_TERMTYPE_TIF) // TIF terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=tiff24nc -r%d %s -sOutputFile=%s %s", GHOSTSCRIPT_COMMAND,
-                          GHOSTSCRIPT_STANDARD_FLAGS, (int) floor(c->set->term_current.dpi),
+                          gsFlags, (int) floor(c->set->term_current.dpi),
                           (c->set->term_current.TermAntiAlias == SW_ONOFF_ON)
                                   ? "-dGraphicsAlphaBits=4 -dTextAlphaBits=4"
                                   : "-dGraphicsAlphaBits=1 -dTextAlphaBits=1",
@@ -508,7 +604,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     } else if (termtype == SW_TERMTYPE_SVG) // SVG terminal
     {
         ppl_snprintfTrunc(msg, sizeof(msg), "%s %s -sDEVICE=svg -sOutputFile=%s %s > /dev/null 2> /dev/null",
-                          GHOSTSCRIPT_COMMAND, GHOSTSCRIPT_STANDARD_FLAGS, GSOutputTemp, comm.EPSFilename);
+                          GHOSTSCRIPT_COMMAND, gsFlags, GSOutputTemp, comm.EPSFilename);
         convertToFinalFormat(c, &comm, msg, GSOutputTemp, GSOutputTemp2, "ghostscript", "svg", 0);
     }
 
@@ -1007,6 +1103,7 @@ void canvas_EPSWrite(EPSComm *x) {
     // Output macros which Pyxplot needs
     if (x->c->set->term_current.TermType == SW_TERMTYPE_PS) fprintf(epsout, "%s", PS_PROLOG_TEXT);
     fprintf(epsout, "%s", EPS_PROLOG_TEXT);
+    if (x->transparencyUsed) fprintf(epsout, "%s", TRANSPARENCY_PROLOG_TEXT);
     fprintf(epsout, "/ps { 1 } def\n/ps75 { ps .75 mul } def\n"); // Pointsize variables
 
     if (x->PointTypesUsed[28]) { x->PointTypesUsed[14] = x->PointTypesUsed[0] = 1; } // pt6 depends upon pt4 and pt5
@@ -1048,6 +1145,9 @@ void canvas_EPSWrite(EPSComm *x) {
         fprintf(epsout, "%%%%EndPageSetup\n\n");
     }
 
+    // Start compositing transparent objects
+    if (x->transparencyUsed) fprintf(epsout, "pplCompositor {0 .pushpdf14devicefilter} if\n\n");
+
     // Now write any global transformations needed by the enlarge and landscape terminals.
     if (x->c->set->term_current.TermType == SW_TERMTYPE_PS)
         fprintf(epsout, "%.2f %.2f translate\n", margin_left - x->bb_left, margin_bottom - x->bb_bottom);
@@ -1075,6 +1175,7 @@ void canvas_EPSWrite(EPSComm *x) {
         }
 
     // Write postscript footer and finish
+    if (x->transparencyUsed) fprintf(epsout, "pplCompositor {.poppdf14devicefilter} if\n");
     if (x->c->set->term_current.TermType == SW_TERMTYPE_PS) fprintf(epsout, "pgsave restore\n"); // End of page
     fprintf(epsout, "showpage\n%%%%EOF\n"); // End of document
     fclose(x->epsbuffer);

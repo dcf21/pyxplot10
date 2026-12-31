@@ -1,0 +1,32 @@
+# The functions which make colors take an optional final argument, which is the opacity of the color
+print rgb(1,0,0,0.5), " ", hsb(0.5,1,1,0.25), " ", cmyk(0,1,0,0,0.5), " ", gray(0.5,0.5), " ", grey(0.5,0.25)
+
+# Opaque colors are displayed without their opacity
+print rgb(1,0,0), " ", rgb(1,0,0,1), " ", cmyk(0,1,0,0), " ", gray(0.5)
+
+# Opacities are clipped to the range 0-1
+print rgb(1,0,0,2), " ", rgb(1,0,0,-1)
+
+# Colors with different opacities are different
+assert rgb(1,0,0,0.5) == rgb(1,0,0,0.5)
+assert rgb(1,0,0,0.5) != rgb(1,0,0)
+assert rgb(1,0,0,0.5) < rgb(1,0,0)
+assert rgb(1,0,0,1) == rgb(1,0,0)
+
+# Arithmetic, and conversion between color spaces
+print rgb(1,0,0,0.5) * 0.5, " ", rgb(1,0,0,0.5) / 2, " ", rgb(1,0,0,0.5) + rgb(0,1,0,0.2)
+print rgb(1,0,0,0.5).toCMYK(), " ", rgb(1,0,0,0.5).toHSB(), " ", cmyk(0,1,0,0,0.5).toRGB()
+
+# Settings
+set textcolor rgb(0,0,1,0.5)
+set axescolor hsb(0,1,1,0.5)
+set gridmajcolor cmyk(1,0,0,0,0.5)
+set gridmincolor gray(0.5,0.5)
+set palette rgb(1,0,0,0.5), blue
+set style 1 lines color rgb(1,0,0,0.5) fillcolor hsb(0,1,1,0.25)
+show textcolor
+show axescolor
+show gridmajcolor
+show gridmincolor
+show palette
+show style

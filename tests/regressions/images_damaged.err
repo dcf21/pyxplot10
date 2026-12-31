@@ -5,5 +5,5 @@ piped input:7: Error: Bitmap image has been removed from multiplot, because it g
 piped input:8: File error: PNG image is too large
 piped input:8: Error: Bitmap image has been removed from multiplot, because it generated an error.
 libpng error: Read Error
-piped input:9: Internal error: Unexpected error in libpng while trying to decode PNG image file
+piped input:9: File error: libpng could not decode PNG image file, which may be damaged
 piped input:9: Error: Bitmap image has been removed from multiplot, because it generated an error.

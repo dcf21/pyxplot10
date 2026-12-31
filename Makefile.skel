@@ -63,7 +63,7 @@ defaultObjs/moduleAst.c defaultObjs/moduleColor.c defaultObjs/moduleFractals.c d
 defaultObjs/moduleRandom.c defaultObjs/moduleStats.c defaultObjs/moduleTime.c defaultObjs/zetaRiemann.c epsMaker/bmp_a85.c epsMaker/bmp_bmpread.c \
 epsMaker/bmp_gifread.c epsMaker/bmp_jpegread.c epsMaker/bmp_optimise.c epsMaker/bmp_pngread.c epsMaker/canvasDraw.c epsMaker/dvi_font.c \
 epsMaker/dvi_interpreter.c epsMaker/dvi_read.c epsMaker/eps_arrow.c epsMaker/eps_box.c epsMaker/eps_circle.c epsMaker/eps_core.c \
-epsMaker/eps_ellipse.c epsMaker/eps_eps.c epsMaker/eps_image.c epsMaker/eps_piechart.c epsMaker/eps_plot.c epsMaker/eps_plot_axespaint.c \
+epsMaker/eps_ellipse.c epsMaker/eps_eps.c epsMaker/eps_image.c epsMaker/eps_softmask.c epsMaker/eps_piechart.c epsMaker/eps_plot.c epsMaker/eps_plot_axespaint.c \
 epsMaker/eps_plot_canvas.c epsMaker/eps_plot_colormap.c epsMaker/eps_plot_contourmap.c epsMaker/eps_plot_filledregion.c epsMaker/eps_plot_gridlines.c \
 epsMaker/eps_plot_labelsarrows.c epsMaker/eps_plot_legend.c epsMaker/eps_plot_linedraw.c epsMaker/eps_plot_linkedaxes.c epsMaker/eps_plot_styles.c \
 epsMaker/eps_plot_threedimbuff.c epsMaker/eps_plot_ticking_auto2.c epsMaker/eps_plot_ticking_auto3.c epsMaker/eps_plot_ticking_auto.c \
@@ -84,7 +84,7 @@ defaultObjs/moduleColor.h defaultObjs/moduleFractals.h defaultObjs/moduleOs.h de
 defaultObjs/moduleStats.h defaultObjs/moduleTime.h defaultObjs/zetaRiemann.h epsMaker/bmp_a85.h epsMaker/bmp_bmpread.h epsMaker/bmp_gifread.h \
 epsMaker/bmp_image.h epsMaker/bmp_jpegread.h epsMaker/bmp_optimise.h epsMaker/bmp_pngread.h epsMaker/canvasDraw.h epsMaker/dvi_font.h \
 epsMaker/dvi_interpreter.h epsMaker/dvi_read.h epsMaker/eps_arrow.h epsMaker/eps_comm.h epsMaker/eps_box.h epsMaker/eps_circle.h epsMaker/eps_core.h \
-epsMaker/eps_ellipse.h epsMaker/eps_eps.h epsMaker/eps_image.h epsMaker/eps_piechart.h epsMaker/eps_plot.h epsMaker/eps_plot_axespaint.h \
+epsMaker/eps_ellipse.h epsMaker/eps_eps.h epsMaker/eps_image.h epsMaker/eps_softmask.h epsMaker/eps_piechart.h epsMaker/eps_plot.h epsMaker/eps_plot_axespaint.h \
 epsMaker/eps_plot_canvas.h epsMaker/eps_plot_colormap.h epsMaker/eps_plot_contourmap.h epsMaker/eps_plot_filledregion.h epsMaker/eps_plot_gridlines.h \
 epsMaker/eps_plot_labelsarrows.h epsMaker/eps_plot_legend.h epsMaker/eps_plot_linedraw.h epsMaker/eps_plot_linkedaxes.h epsMaker/eps_plot_styles.h \
 epsMaker/eps_plot_threedimbuff.h epsMaker/eps_plot_ticking_auto2.h epsMaker/eps_plot_ticking_auto3.h epsMaker/eps_plot_ticking_auto.h \

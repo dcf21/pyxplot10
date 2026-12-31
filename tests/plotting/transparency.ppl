@@ -1,0 +1,54 @@
+# Colors which are partially transparent must be blended with whatever is beneath them. Pyxplot's output is read back as
+# a bitmap, to test the colors of its pixels.
+
+# Each canvas is 4cm wide and 1cm high, at 100 dots per cm, and each of its 1cm squares tests one color
+set multiplot
+set term bmp dpi 254 noantialias
+
+# readCanvas() - Read an image, making functions which give the red, green and blue components of its pixels, from 0 to 1
+subroutine readCanvas(filename) {
+ global r, g, b
+ interpolate 2d bmp_r r() filename
+ interpolate 2d bmp_g g() filename
+ interpolate 2d bmp_b b() filename
+}
+near(x, r0, g0, b0) = (abs(r(x,50) - r0) < 0.01) and (abs(g(x,50) - g0) < 0.01) and (abs(b(x,50) - b0) < 0.01)
+
+# Filled shapes, in each color space, on a white background
+set output "fill.bmp"
+set nodisplay
+box from 0,0 to 1,1 with color null fillcolor rgb(1,0,0,0.5)
+box from 1,0 to 2,1 with color null fillcolor hsb(2/3,1,1,0.2)
+box from 2,0 to 3,1 with color null fillcolor gray(0,0.25)
+box from 3,0 to 4,1 with color null fillcolor rgb(1,0,0,1)
+set display
+refresh
+call readCanvas("fill.bmp")
+assert near(50, 1, 0.5, 0.5) "Half-transparent red was not pink"
+assert near(150, 0.8, 0.8, 1) "Transparent hsb() color was wrong"
+assert near(250, 0.749, 0.749, 0.749) "Transparent gray() color was wrong"
+assert near(350, 1, 0, 0) "Color with an opacity of one was not opaque"
+
+# Shapes on top of each other. An opaque shape drawn after a transparent one must be opaque.
+set output "overlap.bmp"
+clear
+set nodisplay
+box from 0,0 to 4,1 with color null fillcolor rgb(0,0,1)
+box from 0,0 to 1,1 with color null fillcolor rgb(1,0,0,0.5)
+box from 1,0 to 2,1 with color null fillcolor rgb(0,1,0)
+box from 2,0 to 3,1 with color null fillcolor rgb(1,0,0,0)
+line from 3,0.5 to 4,0.5 with linewidth 100 color rgb(1,1,1,0.6)
+set display
+refresh
+call readCanvas("overlap.bmp")
+assert near(50, 0.5, 0, 0.5) "Red was not blended with the blue beneath it"
+assert near(150, 0, 1, 0) "Opaque color after a transparent color was not opaque"
+assert near(250, 0, 0, 1) "Completely transparent color was drawn"
+assert near(350, 0.6, 0.6, 1) "Transparent line was not blended with the blue beneath it"
+
+# Colors which are not transparent must not use Ghostscript's extensions to PostScript
+set term eps
+set output "opaque.eps"
+clear
+circle at 0,0 radius 1 with fillcolor rgb(1,0,0,1)
+assert open("opaque.eps").read().find("pplsetalpha") < 0 "Opaque output used transparency"

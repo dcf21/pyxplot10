@@ -41,6 +41,57 @@
 #include "epsMaker/bmp_image.h"
 #include "epsMaker/bmp_pngread.h"
 
+//! blend - Blend a color component of a partially transparent pixel with the background color
+//! \param [in] value - The value of the color component of the pixel
+//! \param [in] background - The value of the color component of the background
+//! \param [in] alpha - The opacity of the pixel; 0=transparent; 255=opaque
+//! \return The blended color component, rounded to the nearest integer
+
+static unsigned char blend(const unsigned char value, const unsigned char background, const unsigned char alpha) {
+    return (value * alpha + background * (255 - alpha) + 127) / 255;
+}
+
+//! separateAlpha - Separate the alpha channel of an image from its colors, and blend the colors with a background color
+//! for use where partial transparency is not possible
+//! \param [in] ec - The error-reporting context
+//! \param [in,out] image - The image, whose <data> has an alpha channel following the color components of each pixel
+//! \param [in] Npixels - The number of pixels in the image
+//! \param [in] Ncomp - The number of color components of each pixel, not including the alpha channel
+//! \param [in] background - The components of the background color
+//! \return Zero on success, or one if memory allocation failed
+
+static int separateAlpha(pplerr_context *ec, bitmap_data *image, const long Npixels, const int Ncomp,
+                         const unsigned char background[3]) {
+    const unsigned char *in = image->data;
+    unsigned char *const blended = (unsigned char *) ppl_memAlloc(Npixels * Ncomp);
+    unsigned char *const unblended = (unsigned char *) ppl_memAlloc(Npixels * Ncomp);
+    unsigned char *const alpha = (unsigned char *) ppl_memAlloc(Npixels);
+    int opaque = 1; // Flag indicating whether every pixel is opaque
+    // Failure to allocate memory is reported as an error
+    if ((blended == NULL) || (unblended == NULL) || (alpha == NULL)) {
+        ppl_error(ec, ERR_MEMORY, -1, -1, "Out of memory");
+        return 1;
+    }
+
+    // Separate the components of each pixel
+    for (long i = 0; i < Npixels; i++, in += Ncomp + 1) {
+        alpha[i] = in[Ncomp];
+        if (alpha[i] != 255) opaque = 0;
+        for (int j = 0; j < Ncomp; j++) {
+            unblended[Ncomp * i + j] = in[j];
+            blended[Ncomp * i + j] = blend(in[j], background[j], alpha[i]);
+        }
+    }
+    image->data = blended;
+    // If the image turns out not to use its alpha channel, it can be drawn like any other
+    if (!opaque) {
+        image->alpha = alpha;
+        image->unblended = unblended;
+        image->unblendedColour = image->colour;
+    }
+    return 0;
+}
+
 //! ppl_bmp_pngread - Read a PNG image file using libpng. On failure, an error is reported and <image->data> is set to
 //! NULL.
 //! \param [in] ec - The error-reporting context
@@ -51,11 +102,13 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     // Variables describing the image
     char msg[PPL_MSG_LENGTH];
     int ncols, ntrans, i;
+    int useAlpha; // Flag indicating whether the image has an alpha channel, or is converted to have one
+    unsigned char backgroundRGB[3] = {255, 255, 255}; // The color to blend with; white unless the file defines one
+    image->alpha = image->unblended = NULL;
     static unsigned char index[3];
     png_bytep trans_colours;
     png_color_16p trans_val;
     png_color_16p backgndp;
-    png_color_16 background;
     png_colorp palette;
 
     // Log progress in debugging mode
@@ -79,7 +132,7 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
 
     // libpng reports errors by jumping back to here
     if (setjmp(png_jmpbuf(png_ptr))) {
-        ppl_error(ec, ERR_INTERNAL, -1, -1, "Unexpected error in libpng while trying to decode PNG image file");
+        ppl_error(ec, ERR_FILE, -1, -1, "libpng could not decode PNG image file, which may be damaged");
         image->data = NULL; // Do not draw a partially decoded image
         return;
     }
@@ -116,29 +169,59 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
         depth = 8;
     }
 
-    // Blend an alpha channel onto the image's background color, or onto white
-    if (png_colour_type & PNG_COLOR_MASK_ALPHA) {
+    // Find out whether the image has an alpha channel
+    useAlpha = ((png_colour_type & PNG_COLOR_MASK_ALPHA) != 0);
+
+    // The palette of a paletted image may have transparent colors. A single completely transparent color is handled
+    // below. Otherwise, convert the image to RGB with an alpha channel.
+    if ((png_colour_type == PNG_COLOR_TYPE_PALETTE) &&
+        png_get_tRNS(png_ptr, info_ptr, &trans_colours, &ntrans, &trans_val)) {
+        int Ntransparent = 0, Npartial = 0;
+        for (i = 0; i < ntrans; i++)
+            if (trans_colours[i] == 0) Ntransparent++;
+            else if (trans_colours[i] != 255) Npartial++;
+        if ((Ntransparent > 1) || (Npartial > 0)) {
+            if (DEBUG) ppl_log(ec, "Converting paletted image to RGB with an alpha channel");
+            png_set_palette_to_rgb(png_ptr);
+            png_set_tRNS_to_alpha(png_ptr);
+            useAlpha = 1;
+            depth = 8;
+        }
+    }
+
+    // Find the background color with which to blend transparent pixels where partial transparency is not possible
+    if (useAlpha) {
         if (DEBUG) ppl_log(ec, "PNG uses transparency");
         // Use the background color defined in the file, if there is one
         if (png_get_bKGD(png_ptr, info_ptr, &backgndp)) {
+            const int shift = stripped16 ? 8 : 0; // The background color has the same depth as the image
             if (DEBUG) ppl_log(ec, "PNG defines a background colour");
-            png_set_background(png_ptr, backgndp, PNG_BACKGROUND_GAMMA_FILE, 1, 1.0);
-        } else {
-            if (DEBUG) ppl_log(ec, "PNG does not define a background colour");
-            background.red = background.green = background.blue = background.gray =
-                    0xff; // Define background colour to be white
-            png_set_background(png_ptr, &background, PNG_BACKGROUND_GAMMA_FILE, 0, 1.0);
-        }
+            // The background may be a palette entry, a grey level, or an RGB color
+            if (png_colour_type == PNG_COLOR_TYPE_PALETTE) {
+                if (png_get_PLTE(png_ptr, info_ptr, &palette, &ncols) && (backgndp->index < ncols)) {
+                    backgroundRGB[0] = palette[backgndp->index].red;
+                    backgroundRGB[1] = palette[backgndp->index].green;
+                    backgroundRGB[2] = palette[backgndp->index].blue;
+                }
+            } else if (png_colour_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
+                backgroundRGB[0] = backgndp->gray >> shift;
+            } else {
+                backgroundRGB[0] = backgndp->red >> shift;
+                backgroundRGB[1] = backgndp->green >> shift;
+                backgroundRGB[2] = backgndp->blue >> shift;
+            }
+        } else if (DEBUG) ppl_log(ec, "PNG does not define a background colour");
     }
 
     // Greyscale or RGB images
     if ((png_colour_type == PNG_COLOR_TYPE_GRAY) || (png_colour_type == PNG_COLOR_TYPE_GRAY_ALPHA))
         image->colour = BMP_COLOUR_GREY;
-    if ((png_colour_type == PNG_COLOR_TYPE_RGB) || (png_colour_type == PNG_COLOR_TYPE_RGB_ALPHA))
+    if ((png_colour_type == PNG_COLOR_TYPE_RGB) || (png_colour_type == PNG_COLOR_TYPE_RGB_ALPHA) ||
+        ((png_colour_type == PNG_COLOR_TYPE_PALETTE) && useAlpha))
         image->colour = BMP_COLOUR_RGB;
 
     // Paletted images: copy the palette
-    if (png_colour_type == PNG_COLOR_TYPE_PALETTE) {
+    if ((png_colour_type == PNG_COLOR_TYPE_PALETTE) && (!useAlpha)) {
         image->type = BMP_COLOUR_PALETTE;
         image->colour = BMP_COLOUR_PALETTE;
         i = png_get_PLTE(png_ptr, info_ptr, &palette, &ncols);
@@ -170,6 +253,7 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     }
 
     // Update png info to reflect any requested conversions (e.g. 16 bit to 8 bit or Alpha to non-alpha
+    png_set_interlace_handling(png_ptr); // Interlaced images are read in several passes
     png_read_update_info(png_ptr, info_ptr);
 
     // Now rowbytes will reflect what we will get, not what we had originally
@@ -210,8 +294,18 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     // Free everything we don't need
     png_read_end(png_ptr, NULL);
 
-    // Deal with transparency (we can only support images with single transparent palette entries)
-    if (png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS)) {
+    // Separate the alpha channel from the colors
+    if (useAlpha) {
+        const int Ncomp = (image->colour == BMP_COLOUR_RGB) ? 3 : 1;
+        if (separateAlpha(ec, image, ((long) width) * height, Ncomp, backgroundRGB)) {
+            image->data = NULL;
+            return;
+        }
+        row_bytes = width * Ncomp;
+    }
+
+    // Images without an alpha channel may have a single color which is transparent
+    else if (png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS)) {
         if (DEBUG) ppl_log(ec, "PNG has transparency");
         png_get_tRNS(png_ptr, info_ptr, &trans_colours, &ntrans, &trans_val);
         // Log the number of transparent entries in debugging mode
@@ -219,20 +313,10 @@ void ppl_bmp_pngread(pplerr_context *ec, FILE *in, bitmap_data *image) {
             ppl_snprintfTrunc(msg, sizeof(msg), "PNG has %d transparent entries in palette", ntrans);
             ppl_log(ec, msg);
         }
-        // In a paletted image, count the fully transparent entries; partially transparent ones count as many
+        // In a paletted image, find the transparent entry, if there is one
         if (png_colour_type == PNG_COLOR_TYPE_PALETTE) {
-            // We can cope with just one, fully transparent, entry in palette
-            int j = 0;
-            for (i = 0; i < ntrans; i++)
-                if (trans_colours[i] == 0) j++;
-                else if (trans_colours[i] != 255) j += 10;
-            // Warn about transparency which cannot be represented, or note the transparent entry
-            if (j != 1) {
-                ppl_warning(
-                        ec, ERR_FILE,
-                        "PNG has transparency, but not in the form of a single fully colour in its palette. Such transparency is not supported by Pyxplot.");
-            } else {
-                for (i = 0; (i < ntrans) && (trans_colours[i] == 255); i++);
+            for (i = 0; (i < ntrans) && (trans_colours[i] != 0); i++);
+            if (i < ntrans) {
                 image->trans = index;
                 *image->trans = i;
             }

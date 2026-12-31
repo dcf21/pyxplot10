@@ -359,7 +359,7 @@ void pplcsp_checkForNewCommands(ppl_context *context) {
 }
 
 //! pplcsp_processCommand - Process a command sent to the CSP by the main process: clearing the display, quitting,
-//! or displaying a postscript file in a viewer in single-window, multi-window or persistent mode
+//! or displaying a postscript or pdf file in a viewer in single-window, multi-window or persistent mode
 //! \param [in] context - The Pyxplot context
 //! \param [in] in - The command. Its first character identifies the command, and the rest gives its arguments.
 
@@ -382,7 +382,7 @@ void pplcsp_processCommand(ppl_context *context, char *in) {
         PyxplotRunning = 0;
     } else if (in[0] == '0') // gv_singlewindow
     {
-        // Pick out filename of eps file to display, which is last command-line argument
+        // Pick out filename of eps or pdf file to display, which is last command-line argument
         int state = 0;
         const char *filename = in + 1;
         for (int i = 1; in[i] != '\0'; i++)
@@ -394,6 +394,15 @@ void pplcsp_processCommand(ppl_context *context, char *in) {
                     state = 1;
                 } // New word
             } else state = 0;
+
+        // Canvases which use transparency are displayed as pdf files, and others as postscript. If the type of file has
+        // changed, the viewer needs to be restarted, as many do not expect the type of a file to change.
+        if (GhostView_pid > 1) {
+            const char *const oldExtension = strrchr(context->pplcsp_ghostView_fname, '.');
+            const char *const newExtension = strrchr(filename, '.');
+            if ((oldExtension != NULL) && (newExtension != NULL) && (strcmp(oldExtension, newExtension) != 0))
+                pplcsp_killLatestSinglewindow(context);
+        }
 
         // If a single-window viewer is open, copy the new file over the one it is watching; otherwise open a new viewer
         if (GhostView_pid > 1) {
@@ -431,7 +440,7 @@ void pplcsp_processCommand(ppl_context *context, char *in) {
 
 //! pplcsp_forkNewGv - Launch a postscript viewer to display a file
 //! \param [in] context - The Pyxplot context
-//! \param [in] fname - The filename of the postscript file to display
+//! \param [in] fname - The filename of the postscript or pdf file to display
 //! \param [in|out] gv_list - The list of viewer processes to add the new process to (may be NULL)
 //! \return The process ID of the viewer, or zero on failure
 

@@ -66,6 +66,7 @@
 #include "epsMaker/eps_plot_legend.h"
 #include "epsMaker/eps_plot_ticking.h"
 #include "epsMaker/eps_settings.h"
+#include "epsMaker/eps_softmask.h"
 #include "epsMaker/eps_style.h"
 
 // Random shade of purple to use as mask color
@@ -399,13 +400,16 @@ static void hsbToRgb(double comp[4]) {
 //! \param [in] sg - The graph settings, which contain the colour and mask expressions
 //! \param [in] C1Var - The variable c1, used as a greyscale value if there is no colour expression
 //! \param [out] rgb - Set to the red, green and blue components of the pixel
+//! \param [out] opacity - Set to the opacity of the pixel, unless it is given the reserved colour; 0=transparent;
+//! 255=opaque
 //! \param [out] msg - Buffer into which to write error messages
 //! \param [in] msgLen - The size of the buffer <msg>
 //! \return Zero on success, or nonzero if an error was reported
 
-static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var, unsigned char rgb[3], char *msg,
-                         const size_t msgLen) {
+static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var, unsigned char rgb[3],
+                         unsigned char *opacity, char *msg, const size_t msgLen) {
     int colspace;
+    double alpha = 1; // The opacity of the colour, between 0 and 1
     double comp[4] = {0, 0, 0, 0};
     const int stkLevelOld = x->c->stackPtr; // Stack: note its level, so that results of evaluation can be discarded
 
@@ -413,6 +417,7 @@ static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var
     rgb[0] = TRANS_R;
     rgb[1] = TRANS_G;
     rgb[2] = TRANS_B;
+    *opacity = 255;
 
     // Check if mask criterion is satisfied
     if (sg->MaskExpr != NULL) {
@@ -453,7 +458,8 @@ static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var
             ppl_stackClean(x->c, stkLevelOld); // Stack: discard anything left by the failed evaluation
             return 1;
         }
-        lOP = ppl_colorFromObj(x->c, v, &outcol, &colspace, NULL, comp, comp + 1, comp + 2, comp + 3, &d1, &d2, msg);
+        lOP = ppl_colorFromObj(x->c, v, &outcol, &colspace, NULL, comp, comp + 1, comp + 2, comp + 3, &alpha,
+                               &d1, &d2, msg);
         // Report an expression which does not return a color
         if (lOP) {
             ppl_error(&x->c->errcontext, ERR_NUMERICAL, -1, -1, msg);
@@ -502,7 +508,45 @@ static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var
     rgb[1] = (unsigned char) floor(comp[1] * 255.99);
     rgb[2] = (unsigned char) floor(comp[2] * 255.99);
     if ((rgb[0] == TRANS_R) && (rgb[1] == TRANS_G) && (rgb[2] == TRANS_B)) rgb[2]++;
+    if (alpha < 1) *opacity = (unsigned char) floor(alpha * 255.99);
     ppl_stackClean(x->c, stkLevelOld); // Stack: discard the result of the colour expression
+    return 0;
+}
+
+//! separateAlpha - Prepare the bitmap image of a colormap to be written with an alpha channel, if any of its pixels are
+//! partially transparent. Otherwise, discard its alpha channel.
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in,out] img - The bitmap image
+//! \return Zero on success, or one if memory allocation failed
+
+static int separateAlpha(EPSComm *x, bitmap_data *img) {
+    const long Npixels = ((long) img->width) * img->height;
+    long i;
+    for (i = 0; (i < Npixels) && (img->alpha[i] == 255); i++);
+    // Every pixel is opaque, or has the reserved colour which is made transparent
+    if (i == Npixels) {
+        img->alpha = NULL;
+        return 0;
+    }
+
+    // Keep a copy of the colours before they are blended
+    img->unblended = (unsigned char *) ppl_memAlloc(3 * Npixels);
+    // Failure to allocate memory is reported as an error
+    if (img->unblended == NULL) {
+        ppl_error(&x->c->errcontext, ERR_MEMORY, -1, -1, "Out of memory");
+        img->alpha = NULL;
+        return 1;
+    }
+    memcpy(img->unblended, img->data, 3 * Npixels);
+    img->unblendedColour = BMP_COLOUR_RGB;
+
+    // Pixels with the reserved colour are completely transparent; blend the others with a white background
+    for (i = 0; i < Npixels; i++) {
+        unsigned char *const rgb = img->data + 3 * i;
+        if ((rgb[0] == TRANS_R) && (rgb[1] == TRANS_G) && (rgb[2] == TRANS_B)) img->alpha[i] = 0;
+        for (int j = 0; j < 3; j++) rgb[j] = (rgb[j] * img->alpha[i] + 255 * (255 - img->alpha[i]) + 127) / 255;
+    }
+    img->trans = NULL; // The alpha channel replaces the reserved colour
     return 0;
 }
 
@@ -512,6 +556,11 @@ static int colormapPixel(EPSComm *x, const pplset_graph *sg, const pplObj *C1Var
 //! \param [in,out] img - The bitmap image
 
 static void compressPostscriptImage(EPSComm *x, bitmap_data *img) {
+    // If memory runs out, write the image as it is
+    if (separateAlpha(x, img)) {
+        img->TargetCompression = BMP_ENCODING_NULL;
+        return;
+    }
 
     // Consider converting RGB data into a paletted image
     if ((img->depth == 24) && (img->type == BMP_COLOUR_BMP))
@@ -522,7 +571,7 @@ static void compressPostscriptImage(EPSComm *x, bitmap_data *img) {
         ppl_bmp_compact(&x->c->errcontext, img); // Compact images with few palette entries
 
     // Apply compression to image data
-    if (img->TargetCompression != BMP_ENCODING_FLATE) return;
+    if ((img->alpha != NULL) || (img->TargetCompression != BMP_ENCODING_FLATE)) return;
 
     uLongf zlen = img->data_len * 1.01 + 12; // Nasty guess at size of buffer needed // Length of buffer passed to zlib
     unsigned char *imagez = (unsigned char *) ppl_memAlloc(zlen);
@@ -572,7 +621,14 @@ static void compressPostscriptImage(EPSComm *x, bitmap_data *img) {
 //! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
 //! \param [in] img - The bitmap image
 
-static void writePostscriptImage(const EPSComm *x, const bitmap_data *img) {
+static void writePostscriptImage(EPSComm *x, bitmap_data *img) {
+    // Colormaps are opaque, unless they have an alpha channel
+    eps_core_resetAlpha(x);
+    if (img->alpha != NULL) {
+        eps_softmask_writeImage(x, img, 0);
+        return;
+    }
+
     if (img->colour == BMP_COLOUR_RGB) fprintf(x->epsbuffer, "/DeviceRGB setcolorspace\n"); // RGB palette
     else if (img->colour == BMP_COLOUR_GREY) fprintf(x->epsbuffer, "/DeviceGray setcolorspace\n"); // Greyscale
     // A paletted image's palette is written as part of the color space
@@ -679,6 +735,8 @@ int eps_plot_colormap(EPSComm *x, dataTable *data, const unsigned char ThreeDim,
     img.pal_len = 0;
     img.palette = NULL;
     img.trans = transparent;
+    img.alpha = (unsigned char *) ppl_memAlloc(XSize * YSize);
+    img.unblended = NULL;
     img.height = YSize;
     img.width = XSize;
     img.depth = 24;
@@ -686,7 +744,7 @@ int eps_plot_colormap(EPSComm *x, dataTable *data, const unsigned char ThreeDim,
     img.TargetCompression = BMP_ENCODING_FLATE;
     img.data = (unsigned char *) ppl_memAlloc(3 * XSize * YSize);
     // Failure to allocate memory is reported as an error
-    if (img.data == NULL) {
+    if ((img.data == NULL) || (img.alpha == NULL)) {
         ppl_error(&x->c->errcontext, ERR_MEMORY, -1, -1, "Out of memory (l).");
         return 1;
     }
@@ -786,7 +844,7 @@ int eps_plot_colormap(EPSComm *x, dataTable *data, const unsigned char ThreeDim,
 
             // Color the pixel
             const pplObj *C1Var = CVar[0];
-            if (colormapPixel(x, sg, C1Var, img.data + p, msg, sizeof(msg))) {
+            if (colormapPixel(x, sg, C1Var, img.data + p, img.alpha + p / 3, msg, sizeof(msg))) {
                 restoreColorVars(x, CDummy);
                 return 1;
             }
@@ -940,6 +998,8 @@ int eps_plot_colormap_DrawScales(EPSComm *x, const double origin_x, const double
             img.pal_len = 0;
             img.palette = NULL;
             img.trans = transparent;
+            img.alpha = ppl_memAlloc(XSize * YSize);
+            img.unblended = NULL;
             img.height = YSize;
             img.width = XSize;
             img.depth = 24;
@@ -947,7 +1007,7 @@ int eps_plot_colormap_DrawScales(EPSComm *x, const double origin_x, const double
             img.data = ppl_memAlloc(3 * XSize * YSize);
             img.TargetCompression = BMP_ENCODING_FLATE;
             // Failure to allocate memory is reported as an error
-            if (img.data == NULL) {
+            if ((img.data == NULL) || (img.alpha == NULL)) {
                 ppl_error(&x->c->errcontext, ERR_MEMORY, -1, -1, "Out of memory (o).");
                 goto POST_BITMAP;
             }
@@ -980,7 +1040,7 @@ int eps_plot_colormap_DrawScales(EPSComm *x, const double origin_x, const double
 
                     // Color the pixel
                     const pplObj *C1Var = CVar;
-                    if (colormapPixel(x, sg, C1Var, img.data + p, msg, sizeof(msg))) return 1;
+                    if (colormapPixel(x, sg, C1Var, img.data + p, img.alpha + p / 3, msg, sizeof(msg))) return 1;
                     p += 3;
                 }
 #ifdef FLATE_DISABLE

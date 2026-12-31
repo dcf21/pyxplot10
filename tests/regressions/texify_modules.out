@@ -1,0 +1,4 @@
+$\displaystyle \mathrm{random}\left( \right) $
+$\displaystyle \mathrm{random}\left( x\right) $
+$\displaystyle \mathrm{time}\left( 2\times x\right) +\mathrm{os}\left( x\right) $
+$\displaystyle \mathrm{random}.\mathrm{random}\left( \right) $

@@ -49,6 +49,7 @@ typedef struct EPSComm {
     dviInterpreterState *dvi;
     char *EPSFilename, *TeXFilename, *FinalFilename, *title;
     char LastPSColor[256], CurrentColor[256], CurrentFillColor[256];
+    unsigned char transparencyUsed; // Set once anything partially transparent has been drawn on the canvas
     double LastLinewidth;
     int LastLinetype;
     FILE *epsbuffer;

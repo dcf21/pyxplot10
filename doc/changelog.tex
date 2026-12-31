@@ -84,7 +84,19 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item If Pyxplot was killed, its helper process and temporary directory were left behind on systems where orphaned processes are not adopted by process 1.
 \item Pressing CTRL-C at the interactive prompt did not abandon an unfinished block of commands, or a line continued with a backslash.
 \item The environment variable {\tt HOME} was ignored when looking for configuration files, and the history of interactive commands was rewritten when commands were piped into Pyxplot.
+\item The transparency of PNG images was lost if they had an alpha channel, or more than one transparent color in their palettes.
+\item The transparency of PNG images was inverted if the {\tt invert} terminal option was used together with {\tt transparent}.
+\item The {\tt fit} command only worked for functions of one variable.
+\item The {\tt sortby} modifier gave incorrect results, or crashed; and vectors of data could not be used by commands such as {\tt tabulate}.
+\item Plotting an expression which takes a slice of a list or string, e.g.\ {\tt a[1:3]}, or passing one to {\tt texify()}, made Pyxplot hang.
+\item Crashes when an object which is not a function was called within an expression passed to {\tt texify()}, and when copies were made of class instances.
+\item The {\tt BartlettHann} window function used by the {\tt fft} command was not symmetric.
+\item Bitmap images with 16 bits per pixel could not be read if they had the longer headers written by modern software.
+\item Colors which depended on the variable {\tt c1} were not evaluated correctly for each contour of a contour map.
+\item The {\tt image} command did not accept both a width and a height.
 \end{itemize}
+
+\noindent Objects can now be drawn in colors which are partially transparent. The functions {\tt rgb()}, {\tt cmyk()}, {\tt hsb()} and {\tt gray()} take an optional final argument, which is the opacity of the color, e.g.\ {\tt rgb(1,0,0,0.5)}. PNG images which are partially transparent can be placed on multiplot canvases. Transparency is not supported by the PostScript language, so objects appear opaque in EPS and PS files in most software. See Section~\ref{sec:transparency}.
 
 \noindent The unit {\tt planck\_impedence} has been renamed {\tt planck\_impedance}; the old spelling is still accepted. Physical constants have been updated to their CODATA 2022 values, or their exact values in the SI since 2019, in place of values from CODATA 2006 (and, for $G$, 1986). The astronomical unit, parsec and light year take their IAU definitions, and the solar, Earth and Jupiter units their IAU 2015 nominal values. Planck units are derived from these constants. The ISO, JIS and Swedish paper sizes now have their standard dimensions, rounded to whole millimetres: e.g.\ A4 is $210\times297$\,mm rather than $210.2\times297.3$\,mm, and the Japanese B series was too small. The documentation has been checked against the source code: commands, settings and configuration-file options that were missing have been documented, and errors in the names, defaults and syntax given for others have been corrected.
 

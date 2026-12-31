@@ -227,14 +227,14 @@ void eps_plot_WithWordsFromUsingItems(ppl_context *c, withWords *ww, const doubl
     // The extra columns are read back from the end of the row, in the reverse of the order in which they were added
     if (ww->EXPfillcolor != NULL) {
         ppl_colorFromObj(c, &ObjRow[j--], &ww->fillcolor, &ww->FillCol1234Space, &ww->EXPfillcolor, &ww->fillcolor1,
-                         &ww->fillcolor2, &ww->fillcolor3, &ww->fillcolor4, &ww->USEfillcolor, &ww->USEfillcolor1234,
-                         NULL);
+                         &ww->fillcolor2, &ww->fillcolor3, &ww->fillcolor4, &ww->fillcolorAlpha, &ww->USEfillcolor,
+                         &ww->USEfillcolor1234, NULL);
     }
 
     // The color
     if (ww->EXPcolor != NULL) {
         ppl_colorFromObj(c, &ObjRow[j--], &ww->color, &ww->Col1234Space, &ww->EXPcolor, &ww->color1, &ww->color2,
-                         &ww->color3, &ww->color4, &ww->USEcolor, &ww->USEcolor1234, NULL);
+                         &ww->color3, &ww->color4, &ww->colorAlpha, &ww->USEcolor, &ww->USEcolor1234, NULL);
     }
 
     // The point type
@@ -1363,6 +1363,7 @@ void eps_plot_RenderEPS(EPSComm *x) {
             ww.color2 = x->current->settings.TextColor2;
             ww.color3 = x->current->settings.TextColor3;
             ww.color4 = x->current->settings.TextColor4;
+            ww.colorAlpha = x->current->settings.TextColorAlpha;
             ww.USEcolor1234 = 1;
         }
         eps_core_SetColor(x, &ww, 1);

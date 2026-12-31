@@ -1223,6 +1223,7 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 sg->AxesColor2 = c->set->graph_default.AxesColor2;
                 sg->AxesColor3 = c->set->graph_default.AxesColor3;
                 sg->AxesColor4 = c->set->graph_default.AxesColor4;
+                sg->AxesColorAlpha = c->set->graph_default.AxesColorAlpha;
             }
             // The color of major grid lines
             if (strcmp(setoption, "gridmajcolor") == 0) {
@@ -1232,6 +1233,7 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 sg->GridMajColor2 = c->set->graph_default.GridMajColor2;
                 sg->GridMajColor3 = c->set->graph_default.GridMajColor3;
                 sg->GridMajColor4 = c->set->graph_default.GridMajColor4;
+                sg->GridMajColorAlpha = c->set->graph_default.GridMajColorAlpha;
             }
             // The color of minor grid lines
             if (strcmp(setoption, "gridmincolor") == 0) {
@@ -1241,6 +1243,7 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 sg->GridMinColor2 = c->set->graph_default.GridMinColor2;
                 sg->GridMinColor3 = c->set->graph_default.GridMinColor3;
                 sg->GridMinColor4 = c->set->graph_default.GridMinColor4;
+                sg->GridMinColorAlpha = c->set->graph_default.GridMinColorAlpha;
             }
             // The color of text
             if (strcmp(setoption, "textcolor") == 0) {
@@ -1250,25 +1253,26 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 sg->TextColor2 = c->set->graph_default.TextColor2;
                 sg->TextColor3 = c->set->graph_default.TextColor3;
                 sg->TextColor4 = c->set->graph_default.TextColor4;
+                sg->TextColorAlpha = c->set->graph_default.TextColorAlpha;
             }
         } else {
             unsigned char useCol, use1234;
             if (strcmp(setoption, "axescolor") == 0)
                 ppl_colorFromObj(c, &command[PARSE_set_axescolor_color], &sg->AxesColor, &sg->AxesCol1234Space, NULL,
-                                 &sg->AxesColor1, &sg->AxesColor2, &sg->AxesColor3, &sg->AxesColor4, &useCol, &use1234,
-                                 NULL);
+                                 &sg->AxesColor1, &sg->AxesColor2, &sg->AxesColor3, &sg->AxesColor4,
+                                 &sg->AxesColorAlpha, &useCol, &use1234, NULL);
             if (strcmp(setoption, "gridmajcolor") == 0)
                 ppl_colorFromObj(c, &command[PARSE_set_gridmajcolor_color], &sg->GridMajColor, &sg->GridMajCol1234Space,
                                  NULL, &sg->GridMajColor1, &sg->GridMajColor2, &sg->GridMajColor3, &sg->GridMajColor4,
-                                 &useCol, &use1234, NULL);
+                                 &sg->GridMajColorAlpha, &useCol, &use1234, NULL);
             if (strcmp(setoption, "gridmincolor") == 0)
                 ppl_colorFromObj(c, &command[PARSE_set_gridmincolor_color], &sg->GridMinColor, &sg->GridMinCol1234Space,
                                  NULL, &sg->GridMinColor1, &sg->GridMinColor2, &sg->GridMinColor3, &sg->GridMinColor4,
-                                 &useCol, &use1234, NULL);
+                                 &sg->GridMinColorAlpha, &useCol, &use1234, NULL);
             if (strcmp(setoption, "textcolor") == 0)
                 ppl_colorFromObj(c, &command[PARSE_set_textcolor_color], &sg->TextColor, &sg->TextCol1234Space, NULL,
-                                 &sg->TextColor1, &sg->TextColor2, &sg->TextColor3, &sg->TextColor4, &useCol, &use1234,
-                                 NULL);
+                                 &sg->TextColor1, &sg->TextColor2, &sg->TextColor3, &sg->TextColor4,
+                                 &sg->TextColorAlpha, &useCol, &use1234, NULL);
         }
     } else if (strcmp_set && (strcmp(setoption, "grid") == 0)) /* set grid */
     {
@@ -1974,7 +1978,8 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 c->set->palette_current[count] = -1;
                 ppl_colorFromObj(c, co, &c->set->palette_current[count], &c->set->paletteS_current[count], NULL,
                                  &c->set->palette1_current[count], &c->set->palette2_current[count],
-                                 &c->set->palette3_current[count], &c->set->palette4_current[count], &d1, &d2, NULL);
+                                 &c->set->palette3_current[count], &c->set->palette4_current[count],
+                                 &c->set->paletteA_current[count], &d1, &d2, NULL);
                 count++;
             }
             c->set->palette_current[count] = -1;
@@ -2025,7 +2030,8 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 c->set->palette_current[i] = -1;
                 ppl_colorFromObj(c, o, &c->set->palette_current[i], &c->set->paletteS_current[i], NULL,
                                  &c->set->palette1_current[i], &c->set->palette2_current[i],
-                                 &c->set->palette3_current[i], &c->set->palette4_current[i], &d1, &d2, NULL);
+                                 &c->set->palette3_current[i], &c->set->palette4_current[i],
+                                 &c->set->paletteA_current[i], &d1, &d2, NULL);
             }
             c->set->palette_current[i] = -1;
         }
@@ -2037,6 +2043,7 @@ void ppl_directive_set(ppl_context *c, parserLine *pl, parserOutput *in, const i
         for (i = 0; i < PALETTE_LENGTH; i++) c->set->palette2_current[i] = c->set->palette2_default[i];
         for (i = 0; i < PALETTE_LENGTH; i++) c->set->palette3_current[i] = c->set->palette3_default[i];
         for (i = 0; i < PALETTE_LENGTH; i++) c->set->palette4_current[i] = c->set->palette4_default[i];
+        for (i = 0; i < PALETTE_LENGTH; i++) c->set->paletteA_current[i] = c->set->paletteA_default[i];
     } else if (strcmp_set && (strcmp(setoption, "papersize") == 0)) /* set papersize */
     {
         // A named paper size, or a width and height

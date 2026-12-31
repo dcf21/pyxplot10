@@ -1,0 +1,25 @@
+# Tests of the uncertainties estimated by the fit command, and of the minimise, maximise and solve commands. Fitting a
+# straight line to equally spaced points with known errors, the exact uncertainties can be calculated.
+set numerics sigfig 4
+set samples 101
+set output "d.dat"
+tabulate [0:10] 3*x + 2 : 0.5
+f(x) = a*x + b
+a = 1
+b = 1
+fit f() "d.dat" using 1:2:3 via a, b
+
+x = 1
+maximise sin(x) via x
+assert abs(x - pi/2) < 1e-4
+x = 1
+y = 1
+minimise (x-3)**2 + (y+2)**2 via x, y
+assert (abs(x-3) < 1e-3) and (abs(y+2) < 1e-3)
+z = 1*unit(m)
+minimise (z - 3*unit(m))**2 via z
+assert abs(z/unit(m) - 3) < 1e-3
+x = 1
+y = 2
+solve x+y = 5, x-y = 1 via x, y
+assert (abs(x-3) < 1e-4) and (abs(y-2) < 1e-4)

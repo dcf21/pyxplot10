@@ -48,6 +48,7 @@
 #include "settings/epsColors.h"
 #include "settings/labels_fns.h"
 #include "settings/settings.h"
+#include "settings/colors.h"
 #include "settings/settingTypes.h"
 #include "settings/textConstants.h"
 #include "settings/withWords_fns.h"
@@ -157,6 +158,7 @@ typedef struct showColorSetting {
     int color; // A named colour (COLOR_*), or zero if the colour is given by its components
     int space; // The colour space of the components (SW_COLSPACE_*)
     double c1, c2, c3, c4; // The components
+    double alpha; // The opacity of a colour given by its components
 } showColorSetting;
 
 //! showColor - Write a line of the output of the show command describing a colour setting
@@ -173,23 +175,26 @@ typedef struct showColorSetting {
 
 static void showColor(ppl_context *c, char *out, const size_t outLen, char *itemSet, const int interactive, char *buf,
                       const showColorSetting cur, const showColorSetting def, char *name, char *description) {
+    char alpha[SSTR_LENGTH]; // The opacity of the colour, shown only if it is not opaque
+    ppl_colorAlphaPrint(c, cur.alpha, alpha, sizeof(alpha));
     if (cur.color > 0)
         ppl_snprintfTrunc(
                 buf, LSTR_LENGTH, "%s",
                 *(char **) ppl_fetchSettingName(&c->errcontext, cur.color, SW_COLOR_INT, SW_COLOR_STR, sizeof(char *)));
     else if (cur.space == SW_COLSPACE_RGB)
-        ppl_snprintfTrunc(buf, LSTR_LENGTH, "rgb(%s,%s,%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
-                          ppl_numericDisplayDefault(c, cur.c2, 1), ppl_numericDisplayDefault(c, cur.c3, 2));
+        ppl_snprintfTrunc(buf, LSTR_LENGTH, "rgb(%s,%s,%s%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
+                          ppl_numericDisplayDefault(c, cur.c2, 1), ppl_numericDisplayDefault(c, cur.c3, 2), alpha);
     else if (cur.space == SW_COLSPACE_HSB)
-        ppl_snprintfTrunc(buf, LSTR_LENGTH, "hsb(%s,%s,%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
-                          ppl_numericDisplayDefault(c, cur.c2, 1), ppl_numericDisplayDefault(c, cur.c3, 2));
+        ppl_snprintfTrunc(buf, LSTR_LENGTH, "hsb(%s,%s,%s%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
+                          ppl_numericDisplayDefault(c, cur.c2, 1), ppl_numericDisplayDefault(c, cur.c3, 2), alpha);
     else if (cur.space == SW_COLSPACE_CMYK)
-        ppl_snprintfTrunc(buf, LSTR_LENGTH, "cmyk(%s,%s,%s,%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
+        ppl_snprintfTrunc(buf, LSTR_LENGTH, "cmyk(%s,%s,%s,%s%s)", ppl_numericDisplayDefault(c, cur.c1, 0),
                           ppl_numericDisplayDefault(c, cur.c2, 1), ppl_numericDisplayDefault(c, cur.c3, 2),
-                          ppl_numericDisplayDefault(c, cur.c4, 3));
+                          ppl_numericDisplayDefault(c, cur.c4, 3), alpha);
     ppl_directive_show3(c, out, outLen, itemSet, 1, interactive, name, buf,
                         (cur.color == def.color) && (cur.space == def.space) && (cur.c1 == def.c1) &&
-                                (cur.c2 == def.c2) && (cur.c3 == def.c3) && (cur.c4 == def.c4),
+                                (cur.c2 == def.c2) && (cur.c3 == def.c3) && (cur.c4 == def.c4) &&
+                                (cur.alpha == def.alpha),
                         description);
 }
 
@@ -343,10 +348,11 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         (ppl_strAutocomplete(word, "axescolor", 1) >= 0)) {
         showColor(c, out + i, outLen - i, itemSet, interactive, buf,
                   (showColorSetting) {sg->AxesColor, sg->AxesCol1234Space, sg->AxesColor1, sg->AxesColor2,
-                                      sg->AxesColor3, sg->AxesColor4},
+                                      sg->AxesColor3, sg->AxesColor4, sg->AxesColorAlpha},
                   (showColorSetting) {c->set->graph_default.AxesColor, c->set->graph_default.AxesCol1234Space,
                                       c->set->graph_default.AxesColor1, c->set->graph_default.AxesColor2,
-                                      c->set->graph_default.AxesColor3, c->set->graph_default.AxesColor4},
+                                      c->set->graph_default.AxesColor3, c->set->graph_default.AxesColor4,
+                                      c->set->graph_default.AxesColorAlpha},
                   "axesColor", "The color used to draw graph axes");
         i += strlen(out + i);
         p = 1;
@@ -785,10 +791,11 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         (ppl_strAutocomplete(word, "gridmajcolor", 1) >= 0)) {
         showColor(c, out + i, outLen - i, itemSet, interactive, buf,
                   (showColorSetting) {sg->GridMajColor, sg->GridMajCol1234Space, sg->GridMajColor1, sg->GridMajColor2,
-                                      sg->GridMajColor3, sg->GridMajColor4},
+                                      sg->GridMajColor3, sg->GridMajColor4, sg->GridMajColorAlpha},
                   (showColorSetting) {c->set->graph_default.GridMajColor, c->set->graph_default.GridMajCol1234Space,
                                       c->set->graph_default.GridMajColor1, c->set->graph_default.GridMajColor2,
-                                      c->set->graph_default.GridMajColor3, c->set->graph_default.GridMajColor4},
+                                      c->set->graph_default.GridMajColor3, c->set->graph_default.GridMajColor4,
+                                      c->set->graph_default.GridMajColorAlpha},
                   "gridMajColor", "The color of the major gridlines on graphs");
         i += strlen(out + i);
         p = 1;
@@ -797,10 +804,11 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         (ppl_strAutocomplete(word, "gridmincolor", 1) >= 0)) {
         showColor(c, out + i, outLen - i, itemSet, interactive, buf,
                   (showColorSetting) {sg->GridMinColor, sg->GridMinCol1234Space, sg->GridMinColor1, sg->GridMinColor2,
-                                      sg->GridMinColor3, sg->GridMinColor4},
+                                      sg->GridMinColor3, sg->GridMinColor4, sg->GridMinColorAlpha},
                   (showColorSetting) {c->set->graph_default.GridMinColor, c->set->graph_default.GridMinCol1234Space,
                                       c->set->graph_default.GridMinColor1, c->set->graph_default.GridMinColor2,
-                                      c->set->graph_default.GridMinColor3, c->set->graph_default.GridMinColor4},
+                                      c->set->graph_default.GridMinColor3, c->set->graph_default.GridMinColor4,
+                                      c->set->graph_default.GridMinColorAlpha},
                   "gridMinColor", "The color of the minor gridlines on graphs");
         i += strlen(out + i);
         p = 1;
@@ -931,13 +939,16 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                   (c->set->palette1_current[j] == c->set->palette1_default[j]) &&
                   (c->set->palette2_current[j] == c->set->palette2_default[j]) &&
                   (c->set->palette3_current[j] == c->set->palette3_default[j]) &&
-                  (c->set->palette4_current[j] == c->set->palette4_default[j]))))
+                  (c->set->palette4_current[j] == c->set->palette4_default[j]) &&
+                  (c->set->paletteA_current[j] == c->set->paletteA_default[j]))))
                 continue;
             l = 1;
             break;
         }
         // Write each color of the palette, by name or by its components
         for (int j = k = 0; c->set->palette_current[j] >= 0; j++) {
+            char alpha[SSTR_LENGTH]; // The opacity of the color, shown only if it is not opaque
+            ppl_colorAlphaPrint(c, c->set->paletteA_current[j], alpha, sizeof(alpha));
             // Separate the colors with commas
             if (j > 0) {
                 ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, ", ");
@@ -948,21 +959,21 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
                                   *(char **) ppl_fetchSettingName(&c->errcontext, c->set->palette_current[j],
                                                                   SW_COLOR_INT, SW_COLOR_STR, sizeof(char *)));
             else if (c->set->paletteS_current[j] == SW_COLSPACE_RGB)
-                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "rgb(%s,%s,%s)",
+                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "rgb(%s,%s,%s%s)",
                                   ppl_numericDisplayDefault(c, c->set->palette1_current[j], 0),
                                   ppl_numericDisplayDefault(c, c->set->palette2_current[j], 1),
-                                  ppl_numericDisplayDefault(c, c->set->palette3_current[j], 2));
+                                  ppl_numericDisplayDefault(c, c->set->palette3_current[j], 2), alpha);
             else if (c->set->paletteS_current[j] == SW_COLSPACE_HSB)
-                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "hsb(%s,%s,%s)",
+                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "hsb(%s,%s,%s%s)",
                                   ppl_numericDisplayDefault(c, c->set->palette1_current[j], 0),
                                   ppl_numericDisplayDefault(c, c->set->palette2_current[j], 1),
-                                  ppl_numericDisplayDefault(c, c->set->palette3_current[j], 2));
+                                  ppl_numericDisplayDefault(c, c->set->palette3_current[j], 2), alpha);
             else if (c->set->paletteS_current[j] == SW_COLSPACE_CMYK)
-                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "cmyk(%s,%s,%s,%s)",
+                ppl_snprintfTrunc(buf + k, LSTR_LENGTH - k, "cmyk(%s,%s,%s,%s%s)",
                                   ppl_numericDisplayDefault(c, c->set->palette1_current[j], 0),
                                   ppl_numericDisplayDefault(c, c->set->palette2_current[j], 1),
                                   ppl_numericDisplayDefault(c, c->set->palette3_current[j], 2),
-                                  ppl_numericDisplayDefault(c, c->set->palette4_current[j], 3));
+                                  ppl_numericDisplayDefault(c, c->set->palette4_current[j], 3), alpha);
             k += strlen(buf + k);
         }
         ppl_directive_show3(c, out + i, outLen - i, itemSet, 0, interactive, "palette", buf, !l,
@@ -1189,10 +1200,11 @@ static int ppl_directive_show2(ppl_context *c, const char *word, char *itemSet, 
         (ppl_strAutocomplete(word, "textcolor", 1) >= 0)) {
         showColor(c, out + i, outLen - i, itemSet, interactive, buf,
                   (showColorSetting) {sg->TextColor, sg->TextCol1234Space, sg->TextColor1, sg->TextColor2,
-                                      sg->TextColor3, sg->TextColor4},
+                                      sg->TextColor3, sg->TextColor4, sg->TextColorAlpha},
                   (showColorSetting) {c->set->graph_default.TextColor, c->set->graph_default.TextCol1234Space,
                                       c->set->graph_default.TextColor1, c->set->graph_default.TextColor2,
-                                      c->set->graph_default.TextColor3, c->set->graph_default.TextColor4},
+                                      c->set->graph_default.TextColor3, c->set->graph_default.TextColor4,
+                                      c->set->graph_default.TextColorAlpha},
                   "textColor", "Selects the color of text labels");
         i += strlen(out + i);
         p = 1;

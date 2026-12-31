@@ -34,6 +34,7 @@
 #include <gsl/gsl_vector.h>
 #define GSL_RANGE_CHECK_OFF 1
 
+#include "mathsTools/dcfmath.h"
 #include "expressions/expEval.h"
 #include "expressions/expEvalOps.h"
 #include "settings/settingTypes.h"
@@ -150,14 +151,15 @@ void ppl_opAdd(ppl_context *context, pplObj *a, pplObj *b, pplObj *o, const int 
     } else if ((t1 == PPLOBJ_COL) && (t2 == PPLOBJ_COL)) // adding colors
     {
         double r1, g1, b1, r2, g2, b2;
-        // Adding colors mixes them additively: convert both to RGB, and add their components
+        // Adding colors mixes them additively: convert both to RGB, and add their components. The result is as
+        // transparent as the more transparent of the two
         pplcol_toRGB(a, &r1, &g1, &b1);
         // Convert the second color to RGB
         pplcol_toRGB(b, &r2, &g2, &b2);
         r1 += r2;
         g1 += g2;
         b1 += b2;
-        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0);
+        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0, ppl_min(a->exponent[12], b->exponent[12]));
     } else if (((t1 == PPLOBJ_DATE) && (t2 == PPLOBJ_NUM)) ||
                ((t1 == PPLOBJ_NUM) && (t2 == PPLOBJ_DATE))) // adding time interval to date
     {
@@ -339,14 +341,15 @@ void ppl_opSub(ppl_context *context, pplObj *a, pplObj *b, pplObj *o, const int 
     } else if ((t1 == PPLOBJ_COL) && (t2 == PPLOBJ_COL)) // subtracting colors
     {
         double r1, g1, b1, r2, g2, b2;
-        // Subtracting colors: convert both to RGB, and subtract their components
+        // Subtracting colors: convert both to RGB, and subtract their components. The result is as transparent as the
+        // more transparent of the two
         pplcol_toRGB(a, &r1, &g1, &b1);
         // Convert the second color to RGB
         pplcol_toRGB(b, &r2, &g2, &b2);
         r1 -= r2;
         g1 -= g2;
         b1 -= b2;
-        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0);
+        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0, ppl_min(a->exponent[12], b->exponent[12]));
     } else if ((t1 == PPLOBJ_VEC) && (t2 == PPLOBJ_VEC)) // subtracting vectors
     {
         addSubArrays(context, a, b, o, 1, status, errType, errText);
@@ -414,12 +417,12 @@ void ppl_opMul(ppl_context *context, pplObj *a, pplObj *b, pplObj *o, const int 
                     "Can only multiply colors by dimensionless, real, positive numbers.");
             return;
         }
-        // Convert the color to RGB, and scale its components
+        // Convert the color to RGB, and scale its components, leaving its opacity unchanged
         pplcol_toRGB(c, &r1, &g1, &b1);
         r1 *= m;
         g1 *= m;
         b1 *= m;
-        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0);
+        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0, c->exponent[12]);
     } else if ((t1 == PPLOBJ_VEC) && (t2 == PPLOBJ_VEC)) // multiplying vectors (scalar dot product)
     {
         const gsl_vector *v1 = ((pplVector *) (a->auxil))->v;
@@ -604,12 +607,12 @@ void ppl_opDiv(ppl_context *context, pplObj *a, pplObj *b, pplObj *o, const int 
                     "Can only divide colors by dimensionless, real, positive numbers.");
             return;
         }
-        // Convert the color to RGB, and divide its components
+        // Convert the color to RGB, and divide its components, leaving its opacity unchanged
         pplcol_toRGB(a, &r1, &g1, &b1);
         r1 /= m;
         g1 /= m;
         b1 /= m;
-        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0);
+        pplObjColor(o, 0, SW_COLSPACE_RGB, r1, g1, b1, 0, a->exponent[12]);
     } else if ((t1 == PPLOBJ_VEC) && (t2 == PPLOBJ_NUM)) // dividing vector by number
     {
         gsl_vector *v = ((pplVector *) (a->auxil))->v;

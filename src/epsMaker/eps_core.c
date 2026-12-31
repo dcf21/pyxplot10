@@ -24,6 +24,10 @@
 // remembered, so that postscript commands are only written when they change. A color of "" means invisible ink, in
 // which case nothing need be drawn.
 
+// Partially transparent colors are followed by the command pplsetalpha, which is defined in the postscript prolog (see
+// canvasDraw.c), and uses Ghostscript's extensions to postscript where they are available. Once a transparent color has
+// been used on a canvas, each opaque color must also reset the opacity to one.
+
 #define _PPL_EPS_CORE_C 1
 
 #include <stdlib.h>
@@ -53,6 +57,43 @@ void eps_core_clear(EPSComm *x) {
     return;
 }
 
+//! writeColor - Write a postscript command to set the color, and record that it is now the color in use
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] color - The postscript command which sets the color
+
+static void writeColor(EPSComm *x, const char *color) {
+    ppl_snprintfTrunc(x->LastPSColor, sizeof(x->LastPSColor), "%s", color);
+    // An opaque color must undo the opacity set by any transparent color used earlier
+    const int resetAlpha = x->transparencyUsed && (strstr(color, "pplsetalpha") == NULL);
+    fprintf(x->epsbuffer, "%s%s\n", color, resetAlpha ? " 1 pplsetalpha" : "");
+}
+
+//! appendAlpha - Add a command to set the opacity of a color to the postscript command which sets the color, if the
+//! color is not opaque. A completely transparent color becomes invisible ink.
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in,out] color - The postscript command which sets the color
+//! \param [in] colorLen - The size of the buffer <color>
+//! \param [in] alpha - The opacity of the color, from 0 (transparent) to 1 (opaque)
+
+static void appendAlpha(EPSComm *x, char *color, const size_t colorLen, const double alpha) {
+    if ((!gsl_finite(alpha)) || (alpha >= 1)) return;
+    if (alpha <= 0) {
+        color[0] = '\0';
+        return;
+    }
+    const size_t len = strlen(color);
+    snprintf(color + len, colorLen - len, " %.3f pplsetalpha", alpha);
+    x->transparencyUsed = 1;
+}
+
+//! eps_core_resetAlpha - Write a postscript command to make subsequent drawing opaque, if anything transparent has been
+//! drawn on the canvas. Used before drawing items, such as images, which do not set a color first.
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+
+void eps_core_resetAlpha(const EPSComm *x) {
+    if (x->transparencyUsed) fprintf(x->epsbuffer, "1 pplsetalpha\n");
+}
+
 //! eps_core_WritePSColor - Write a postscript command to set the current color, if it differs from the color last
 //! written
 //! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
@@ -60,8 +101,7 @@ void eps_core_clear(EPSComm *x) {
 void eps_core_WritePSColor(EPSComm *x) {
     // Write the color only if it has changed, and is not invisible
     if ((strcmp(x->CurrentColor, x->LastPSColor) != 0) && (x->CurrentColor[0] != '\0')) {
-        ppl_snprintfTrunc(x->LastPSColor, sizeof(x->LastPSColor), "%s", x->CurrentColor);
-        fprintf(x->epsbuffer, "%s\n", x->LastPSColor);
+        writeColor(x, x->CurrentColor);
     }
     return;
 }
@@ -98,6 +138,7 @@ void eps_core_SetColor(EPSComm *x, withWords *ww, const unsigned char WritePS) {
             snprintf(x->CurrentColor, sizeof(x->CurrentColor), "%.3f %.3f %.3f %.3f setcmykcolor", ww->color1,
                      ww->color2, ww->color3, ww->color4);
         else ppl_error(&x->c->errcontext, ERR_INTERNAL, -1, -1, "Illegal setting for color space switch.");
+        appendAlpha(x, x->CurrentColor, sizeof(x->CurrentColor), ww->colorAlpha);
     } else if ((ww->USEcolor) &&
                ((ww->color == COLOR_NULL) || (ww->color == COLOR_INVISIBLE) || (ww->color == COLOR_TRANSPARENT)))
         strcpy(x->CurrentColor, ""); // This is code to tell us we're writing in invisible ink
@@ -136,6 +177,7 @@ void eps_core_SetFillColor(EPSComm *x, withWords *ww) {
             snprintf(x->CurrentFillColor, sizeof(x->CurrentFillColor), "%.3f %.3f %.3f %.3f setcmykcolor",
                      ww->fillcolor1, ww->fillcolor2, ww->fillcolor3, ww->fillcolor4);
         else ppl_error(&x->c->errcontext, ERR_INTERNAL, -1, -1, "Illegal setting for color space switch.");
+        appendAlpha(x, x->CurrentFillColor, sizeof(x->CurrentFillColor), ww->fillcolorAlpha);
     } else if ((ww->USEfillcolor) &&
                ((ww->fillcolor == COLOR_NULL) || (ww->fillcolor == COLOR_INVISIBLE) ||
                 (ww->fillcolor == COLOR_TRANSPARENT)))
@@ -168,8 +210,7 @@ void eps_core_SwitchTo_FillColor(EPSComm *x, const unsigned char WritePS) {
             x->CurrentColor); // Buffer the color we're stroking with so we can restore it in eps_core_SwitchFrom_FillColor
     // Write the fill color only if it has changed, and is not invisible
     if ((strcmp(x->CurrentFillColor, x->LastPSColor) != 0) && WritePS && (x->CurrentFillColor[0] != '\0')) {
-        ppl_snprintfTrunc(x->LastPSColor, sizeof(x->LastPSColor), "%s", x->CurrentFillColor);
-        fprintf(x->epsbuffer, "%s\n", x->LastPSColor);
+        writeColor(x, x->CurrentFillColor);
     }
     ppl_snprintfTrunc(x->CurrentColor, sizeof(x->CurrentColor), "%s",
                       x->CurrentFillColor); // This make the supression of invisible ink work...
@@ -184,8 +225,7 @@ void eps_core_SwitchTo_FillColor(EPSComm *x, const unsigned char WritePS) {
 void eps_core_SwitchFrom_FillColor(EPSComm *x, const unsigned char WritePS) {
     // Write the line color only if it has changed, and is not invisible
     if ((strcmp(TempColor, x->LastPSColor) != 0) && WritePS && (TempColor[0] != '\0')) {
-        ppl_snprintfTrunc(x->LastPSColor, sizeof(x->LastPSColor), "%s", TempColor);
-        fprintf(x->epsbuffer, "%s\n", x->LastPSColor);
+        writeColor(x, TempColor);
     }
     ppl_snprintfTrunc(x->CurrentColor, sizeof(x->CurrentColor), "%s",
                       TempColor); // Restore the color we're stroking with

@@ -250,7 +250,7 @@ static void xyzToColor(double x, double y, double z, const double norm, pplObj *
         if (*rgb[i] < 0) *rgb[i] = 0;
         if (*rgb[i] > 1) *rgb[i] = 1;
     }
-    pplObjColor(out, 0, SW_COLSPACE_RGB, r, g, b, 0);
+    pplObjColor(out, 0, SW_COLSPACE_RGB, r, g, b, 0, 1);
 }
 
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
@@ -270,14 +270,14 @@ void pplfunc_colWavelen(ppl_context *c, pplObj *in, const int nArgs, int *status
                 FunctionDescription, ppl_printUnit(c, &in[1], NULL, NULL, 0, 1, 0));
         return;
     }
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0, 1);
 
     // Wavelengths outside the table (in nm) give black
     const double norm = in[1].real;
     const double p0 = ((in[0].real * 1e9) - CIE_WLEN_MIN) / CIE_WLEN_STEPSIZE;
     // Outside the table
     if ((!gsl_finite(p0)) || (p0 < 0) || (p0 >= N_CIE_STEPS - 1)) {
-        pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0);
+        pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0, 1);
         return;
     } // Black
     int i = (int) floor(p0);
@@ -337,7 +337,7 @@ void pplfunc_colSpectrum(ppl_context *c, pplObj *in, const int nArgs, int *statu
                 FunctionDescription, ppl_printUnit(c, &in[1], NULL, NULL, 0, 1, 0));
         return;
     }
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, 0, 0, 0, 0, 1);
 
     // The normalisation, which scales the brightness of the result
     const double norm = in[1].real;

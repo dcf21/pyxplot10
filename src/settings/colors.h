@@ -27,11 +27,13 @@
 
 int ppl_colorFromDict(ppl_context *c, const parserOutput *in, const parserLine *pl, const int *ptab, int stkbase,
                       int fillColor, int *outcol, int *outcolspace, pplExpr **EXPoutcol, double *outcol1,
-                      double *outcol2, double *outcol3, double *outcol4, unsigned char *USEcol,
+                      double *outcol2, double *outcol3, double *outcol4, double *outalpha, unsigned char *USEcol,
                       unsigned char *USEcol1234);
 
 int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcolspace, pplExpr **EXPoutcol,
-                     double *outcol1, double *outcol2, double *outcol3, double *outcol4, unsigned char *USEcol,
-                     unsigned char *USEcol1234, char *errText);
+                     double *outcol1, double *outcol2, double *outcol3, double *outcol4, double *outalpha,
+                     unsigned char *USEcol, unsigned char *USEcol1234, char *errText);
+
+void ppl_colorAlphaPrint(ppl_context *c, double alpha, char *out, size_t outLen);
 
 #endif

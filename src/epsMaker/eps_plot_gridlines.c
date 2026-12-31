@@ -60,6 +60,7 @@ static void setGridColor(EPSComm *x, withWords *ww, const int major) {
         ww->color2 = major ? s->GridMajColor2 : s->GridMinColor2;
         ww->color3 = major ? s->GridMajColor3 : s->GridMinColor3;
         ww->color4 = major ? s->GridMajColor4 : s->GridMinColor4;
+        ww->colorAlpha = major ? s->GridMajColorAlpha : s->GridMinColorAlpha;
         ww->USEcolor1234 = 1;
     }
     eps_core_SetColor(x, ww, 1);

@@ -1524,7 +1524,8 @@ static void ppl_readConfigFile(ppl_context *c, const char *ConfigFname) {
                             c->set->palette1_default[PalettePos] = 0.0;
                             c->set->palette2_default[PalettePos] = 0.0;
                             c->set->palette3_default[PalettePos] = 0.0;
-                            c->set->palette4_default[PalettePos++] = 0.0;
+                            c->set->palette4_default[PalettePos] = 0.0;
+                            c->set->paletteA_default[PalettePos++] = 1.0;
                         }
                     }
                 }
@@ -1671,6 +1672,7 @@ static void ppl_readConfigFile(ppl_context *c, const char *ConfigFname) {
                 c->set->palette2_default[i] = c->set->palette2_current[i];
                 c->set->palette3_default[i] = c->set->palette3_current[i];
                 c->set->palette4_default[i] = c->set->palette4_current[i];
+                c->set->paletteA_default[i] = c->set->paletteA_current[i];
             }
             // Copy each axis into the defaults
             for (i = 0; i < MAX_AXES; i++) {
@@ -1897,6 +1899,7 @@ void ppl_restoreDefaultSettings(ppl_context *c) {
         c->set->palette2_current[i] = c->set->palette2_default[i];
         c->set->palette3_current[i] = c->set->palette3_default[i];
         c->set->palette4_current[i] = c->set->palette4_default[i];
+        c->set->paletteA_current[i] = c->set->paletteA_default[i];
     }
     // Copy each axis
     for (int i = 0; i < MAX_AXES; i++) {

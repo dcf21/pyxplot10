@@ -1,0 +1,9 @@
+circle triangle square circle
+circle! triangle! square!
+module {
+  describe      : describe()=self.name + "!"
+  name          : "none"
+ } module {
+  describe      : describe()=self.name + "!"
+  name          : "none"
+ }

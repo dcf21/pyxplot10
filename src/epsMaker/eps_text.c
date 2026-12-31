@@ -87,6 +87,7 @@ void eps_text_RenderEPS(EPSComm *x) {
     def.color2 = x->current->settings.TextColor2;
     def.color3 = x->current->settings.TextColor3;
     def.color4 = x->current->settings.TextColor4;
+    def.colorAlpha = x->current->settings.TextColorAlpha;
     def.Col1234Space = x->current->settings.TextCol1234Space;
     def.USEcolor = (def.color != 0);
     def.USEcolor1234 = (def.color == 0);

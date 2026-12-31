@@ -178,6 +178,7 @@ void eps_eps_RenderEPS(EPSComm *x) {
 
     // Begin encapsulation of EPS file
     fprintf(x->epsbuffer, "BeginEPSF\n");
+    eps_core_resetAlpha(x);
     fprintf(x->epsbuffer, "%.2f %.2f translate %% Position the EPS file\n", xbotleft, ybotleft);
     fprintf(x->epsbuffer, "%.2f rotate         %% Rotation of EPS graphic\n", x->current->rotation * 180 / M_PI);
     fprintf(x->epsbuffer, "%f %f scale         %% Scale to desired size\n", xscale, yscale);
@@ -200,7 +201,10 @@ void eps_eps_RenderEPS(EPSComm *x) {
         *(x->status) = 1;
         return;
     }
-    while (fgets(msg, FNAME_LENGTH, inf) != NULL)
+    while (fgets(msg, FNAME_LENGTH, inf) != NULL) {
+        // If the graphic uses Ghostscript's transparency extensions, as Pyxplot's own output may do, note that they are
+        // needed
+        if (strstr(msg, ".pushpdf14devicefilter") != NULL) x->transparencyUsed = 1;
         // Report a failure to copy the file
         if (fputs(msg, x->epsbuffer) == EOF) {
             ppl_snprintfTrunc(msg, sizeof(msg), "Error while reading EPS file '%s'.", filename);
@@ -209,6 +213,7 @@ void eps_eps_RenderEPS(EPSComm *x) {
             fclose(inf);
             return;
         }
+    }
     fclose(inf);
 
     // Finish off encapsulation of EPS file

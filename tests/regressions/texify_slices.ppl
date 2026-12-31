@@ -1,0 +1,14 @@
+# Writing an expression which takes a slice of a list or string in LaTeX used to cause an endless loop. This happened
+# when such an expression was plotted, since expressions are written in the legends of graphs.
+# test: timeout=20
+a = [1,2,3,4,5]
+print texify('a[1:3]')
+print texify('a[1:]')
+print texify('a[:3]')
+print texify('a[:]')
+print texify('a[1]')
+print texify('"hello"[1:3]')
+print texify('a[1] > 1 ? a[0] : a[2]')
+print texify('not a[1:2].len()')
+set output "out.eps"
+plot a[1:3].len()*x

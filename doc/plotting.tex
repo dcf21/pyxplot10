@@ -59,7 +59,7 @@ of the modifiers such as {\tt line\-width} which may be used to alter the exact
 appearance of these plot styles. These are as follows:
 
 \begin{itemize}
-\item \indmodt{color} -- used to select the color in which the dataset is to be plotted. It should be followed either by a number, to select a color from the present palette (see Section~\ref{sec:palette}); by a recognised color name, a complete list of which can be found in Section~\ref{sec:color_names}; or by a color object, such as may be created by the functions {\tt gray(g)}, {\tt rgb(r,g,b)}, {\tt cmyk(c,m,y,k)} or {\tt hsb(h,s,b)}. This modifier may also be spelt {\tt colour}.\index{colors!setting for datasets}
+\item \indmodt{color} -- used to select the color in which the dataset is to be plotted. It should be followed either by a number, to select a color from the present palette (see Section~\ref{sec:palette}); by a recognised color name, a complete list of which can be found in Section~\ref{sec:color_names}; or by a color object, such as may be created by the functions {\tt gray(x)}, {\tt rgb(r,g,b)}, {\tt cmyk(c,m,y,k)} or {\tt hsb(h,s,b)}. These functions can also create colors which are partially transparent; see Section~\ref{sec:transparency}. This modifier may also be spelt {\tt colour}.\index{colors!setting for datasets}
 \item \indmodt{fillcolor} -- used to select the color in which the dataset is filled. The color may be specified using any of the styles listed for {\tt color}. May also be spelt {\tt fillcolour}.
 \item \indmodt{linetype} -- used to numerically select the type of line -- for example, solid, dotted, dashed, etc.\ -- which should be used by line-based plot styles. A complete list of Pyxplot's numbered line types can be found in Chapter~\ref{ch:linetypes_table}. May be abbreviated {\tt lt}.
 \item \indmodt{linewidth} -- used to select the width of line which should be used by line-based plot styles, where unity represents the default width. May be abbreviated {\tt lw}.
@@ -152,6 +152,53 @@ described in Section~\ref{sec:colormaps}):
 
 \centerline{\includegraphics[width=10cm]{examples/eps/ex_colgradient}}
 
+
+\subsection{Transparency}
+\label{sec:transparency}
+\index{transparency}\index{colors!transparent}\index{alpha channel}
+
+The functions which create color objects take an optional final argument, which
+sets the opacity of the color. It ranges from zero, for a color which is
+completely transparent, to one, for a color which is opaque; if it is not given,
+the color is opaque. For example, {\tt rgb(1,0,0,0.5)} is a shade of red through
+which other objects can be seen. The full forms of these functions are:
+
+\begin{itemize}
+\item {\tt rgb(r,g,b[,alpha])}
+\item {\tt cmyk(c,m,y,k[,alpha])}
+\item {\tt hsb(h,s,b[,alpha])}
+\item {\tt gray(x[,alpha])}
+\end{itemize}
+
+\noindent Transparent colors may be used wherever Pyxplot takes a color as an
+input: to draw or fill datasets, to draw text, arrows and shapes, and in the
+{\tt set axescolor}, {\tt set colormap}, {\tt set gridmajcolor}, {\tt set
+gridmincolor}, {\tt set palette} and {\tt set textcolor} commands. Named colors
+are always opaque; to make a transparent color, use one of the functions above.
+
+This is useful for showing datasets which overlap, as in the following example:
+
+\vspace{2mm}
+\input{examples/tex/ex_transparency_1.tex}
+\vspace{2mm}
+
+\centerline{\includegraphics[width=10cm]{examples/eps/ex_transparency}}
+
+Objects are drawn one on top of another, and so where a transparent object
+overlaps itself or another transparent object, the color is stronger. This may be
+seen where the outline of a shape overlaps its interior, where the bars of an
+error bar cross, and where neighboring datapoints overlap. This can itself be
+useful: if large numbers of datapoints are plotted in a transparent color, the
+strength of the color shows how densely they are packed.
+
+Transparency is available when producing {\tt pdf}, {\tt png}, {\tt jpeg},
+{\tt gif}, {\tt bmp} and {\tt tiff} files. However, it is not part of the
+PostScript language, and so most software shows transparent objects as opaque in
+Pyxplot's {\tt eps} and {\tt postscript} output. Pyxplot gives a warning when this
+may happen. To include a figure which uses transparency in a \latexdcf\ document,
+use the {\tt pdf} terminal, and compile the document with {\tt pdflatex}. See
+Section~\ref{sec:transparent_output} for more details, including how transparent
+objects are displayed on the screen.
 
 \subsection{Default settings}
 
@@ -1681,7 +1728,9 @@ followed by up to three further optional functions for $c_2$, $c_3$ and $c_4$..
 The color mapping is set using the \indcmdt{set colormap}, which takes an
 algebraic expression which should be a function of the variables {\tt c1}, {\tt
 c2}, {\tt c3} and {\tt c4}. This should evaluate either to a color object or a
-number (in which case a color is drawn from the current palette).
+number (in which case a color is drawn from the current palette). The color may be
+partially transparent (see Section~\ref{sec:transparency}); its opacity may also
+be a function of these variables, as in {\tt rgb(1,0,0,c1)}.
 
 \begin{verbatim}
 set colormap <expr> [ mask <expr> ]
@@ -1689,7 +1738,7 @@ set colormap <expr> [ mask <expr> ]
 
 \noindent If the optional mask expression is supplied, then any areas in a
 color map where this expression evaluates to false (e.g.\ zero) are made
-transparent. The following color mapping, which is the default, produces a
+completely transparent. The following color mapping, which is the default, produces a
 grayscale color mapping of the third column of data supplied to the
 \indpst{colormap} plot style; further columns of data, if supplied, are not
 used:
@@ -1900,6 +1949,14 @@ set contours (0,5,10,20,40)
 If the option {\tt label} is specified to the \indcmdt{set contour}, then each
 contour is labelled with the value of $c$ that it corresponds to. If the option
 {\tt nolabel} is specified, then the contours are left unlabelled.
+
+The color in which each contour is drawn may depend on the value that it
+corresponds to, which is available to the expression following {\tt with color}
+as the variable {\tt c1}. For example:
+\begin{verbatim}
+set contours (0,0.25,0.5,0.75,1)
+plot sin(x)**2 * cos(y)**2 with contourmap color rgb(c1,0,1-c1)
+\end{verbatim}
 
 In the following example, a contour map is overlaid on top of a color map of
 the function $x^3/20+y^2$:

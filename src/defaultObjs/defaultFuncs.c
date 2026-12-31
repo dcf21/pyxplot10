@@ -1228,8 +1228,9 @@ void pplfunc_cmp(ppl_context *c, pplObj *in, const int nArgs, int *status, int *
     OUTPUT.real = pplObjCmpQuiet(&a, &b);
 }
 
-//! pplfunc_cmyk - Implement the function cmyk(c,m,y,k) in the default namespace, which returns a color with specified
-//! CMYK components in the range 0-1
+//! pplfunc_cmyk - Implement the function cmyk(c,m,y,k[,alpha]) in the default namespace, which returns a color with
+//! specified CMYK components in the range 0-1. The optional argument alpha is the opacity of the color, which defaults
+//! to 1
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the function, in[0] to in[nArgs-1]. The return value
 //! is written into in[-1] (OUTPUT).
@@ -1239,7 +1240,8 @@ void pplfunc_cmp(ppl_context *c, pplObj *in, const int nArgs, int *status, int *
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
 void pplfunc_cmyk(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_CMYK, in[0].real, in[1].real, in[2].real, in[3].real);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_CMYK, in[0].real, in[1].real, in[2].real, in[3].real,
+                (nArgs > 4) ? in[4].real : 1);
 }
 
 //! pplfunc_conjugate - Implement the function conjugate(z) in the default namespace, which returns the complex
@@ -1836,8 +1838,8 @@ void pplfunc_globals(ppl_context *c, pplObj *in, const int nArgs, int *status, i
     __sync_add_and_fetch(&c->namespaces[1]->refCount, 1);
 }
 
-//! pplfunc_gray - Implement the function gray(x) in the default namespace, which returns a shade of gray with
-//! brightness x in the range 0-1
+//! pplfunc_gray - Implement the function gray(x[,alpha]) in the default namespace, which returns a shade of gray with
+//! brightness x in the range 0-1. The optional argument alpha is the opacity of the color, which defaults to 1
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the function, in[0] to in[nArgs-1]. The return value
 //! is written into in[-1] (OUTPUT).
@@ -1847,7 +1849,8 @@ void pplfunc_globals(ppl_context *c, pplObj *in, const int nArgs, int *status, i
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
 void pplfunc_gray(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, in[0].real, in[0].real, in[0].real, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, in[0].real, in[0].real, in[0].real, 0,
+                (nArgs > 1) ? in[1].real : 1);
 }
 
 //! pplfunc_heaviside - Implement the function heaviside(x) in the default namespace, which returns the Heaviside
@@ -1867,8 +1870,9 @@ void pplfunc_heaviside(ppl_context *c, pplObj *in, const int nArgs, int *status,
     if (ppl_funcCheckOutput(&call)) return;
 }
 
-//! pplfunc_hsb - Implement the function hsb(h,s,b) in the default namespace, which returns a color with specified hue,
-//! saturation and brightness in the range 0-1
+//! pplfunc_hsb - Implement the function hsb(h,s,b[,alpha]) in the default namespace, which returns a color with
+//! specified hue, saturation and brightness in the range 0-1. The optional argument alpha is the opacity of the color,
+//! which defaults to 1
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the function, in[0] to in[nArgs-1]. The return value
 //! is written into in[-1] (OUTPUT).
@@ -1878,7 +1882,8 @@ void pplfunc_heaviside(ppl_context *c, pplObj *in, const int nArgs, int *status,
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
 void pplfunc_hsb(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_HSB, in[0].real, in[1].real, in[2].real, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_HSB, in[0].real, in[1].real, in[2].real, 0,
+                (nArgs > 3) ? in[3].real : 1);
 }
 
 //! pplfunc_hyperg_0F1 - Implement the function hyperg_0F1(c,x) in the default namespace, which evaluates the
@@ -2928,8 +2933,9 @@ void pplfunc_real(ppl_context *c, pplObj *in, const int nArgs, int *status, int 
     ppl_unitsDimCpy(&OUTPUT, &in[0]);
 }
 
-//! pplfunc_rgb - Implement the function rgb(r,g,b) in the default namespace, which returns a color with specified RGB
-//! components in the range 0-1
+//! pplfunc_rgb - Implement the function rgb(r,g,b[,alpha]) in the default namespace, which returns a color with
+//! specified RGB components in the range 0-1. The optional argument alpha is the opacity of the color, which defaults
+//! to 1
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the function, in[0] to in[nArgs-1]. The return value
 //! is written into in[-1] (OUTPUT).
@@ -2939,7 +2945,8 @@ void pplfunc_real(ppl_context *c, pplObj *in, const int nArgs, int *status, int 
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
 void pplfunc_rgb(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, in[0].real, in[1].real, in[2].real, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, in[0].real, in[1].real, in[2].real, 0,
+                (nArgs > 3) ? in[3].real : 1);
 }
 
 //! pplfunc_romanNum - Implement the function romanNumeral(n) in the default namespace, which returns the Roman numeral

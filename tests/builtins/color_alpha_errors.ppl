@@ -1,0 +1,8 @@
+# test: mode=stdin
+# Invalid arguments to the functions which make colors
+print rgb(1,0)
+print rgb(1,0,0,0.5,0)
+print gray(1,0.5,0)
+print cmyk(0,0,0,0,0.5,0)
+print rgb(1,0,0,"a")
+print rgb(1,0,0,1*unit(m))

@@ -1,0 +1,22 @@
+# Images may be read from files in several formats. Each image here has four quadrants, which are red, green, blue and
+# white. Interlaced files, and bmp files with 16 bits per pixel, are stored differently from others. Pixels are
+# counted from the top of the image.
+set multiplot
+set term bmp dpi 254 noantialias
+subroutine check(filename, x, y, red, green, blue) {
+ assert (abs(r(x,y)-red) < 0.05) and (abs(g(x,y)-green) < 0.05) and (abs(b(x,y)-blue) < 0.05) \
+     "%s has the wrong color at (%d,%d): rgb(%.2f,%.2f,%.2f)" % (filename, x, y, r(x,y), g(x,y), b(x,y))
+}
+foreach f in ["quad.jpg", "quad_interlaced.gif", "quad_interlaced.png", "quad_24.bmp", "quad_565.bmp", \
+              "quad_555.bmp", "quad_rle.bmp"] {
+ clear
+ set output "out.bmp"
+ image @f at 0,0 width 2
+ interpolate 2d bmp_r r() "out.bmp"
+ interpolate 2d bmp_g g() "out.bmp"
+ interpolate 2d bmp_b b() "out.bmp"
+ call check(f, 50, 50, 1, 0, 0)
+ call check(f, 150, 50, 0, 1, 0)
+ call check(f, 50, 150, 0, 0, 1)
+ call check(f, 150, 150, 1, 1, 1)
+}

@@ -114,6 +114,31 @@
      - The environment variable HOME was ignored when looking for configuration
        files, and the history of interactive commands was rewritten when
        commands were piped into Pyxplot.
+     - The transparency of PNG images was lost if they had an alpha channel, or
+       more than one transparent color in their palettes.
+     - Colors which depended on the variable c1 were not evaluated correctly for
+       each contour of a contour map.
+     - The transparency of PNG images was inverted if the invert terminal option
+       was used together with transparent.
+     - The fit command only worked for functions of one variable.
+     - The sortby modifier gave incorrect results, or crashed; and vectors of
+       data could not be used by commands such as tabulate.
+     - Plotting an expression which takes a slice of a list or string, such as
+       a[1:3], or passing one to texify(), made Pyxplot hang.
+     - Crashes when an object which is not a function was called within an
+       expression passed to texify(), and when copies were made of class
+       instances.
+     - The BartlettHann window function used by the fft command was not
+       symmetric.
+     - Bitmap images with 16 bits per pixel could not be read if they had the
+       longer headers written by modern software.
+     - The image command did not accept both a width and a height.
+   - Objects can now be drawn in colors which are partially transparent. The
+     functions rgb(), cmyk(), hsb() and gray() take an optional final argument,
+     which is the opacity of the color, e.g. rgb(1,0,0,0.5). PNG images which
+     are partially transparent can be placed on multiplot canvases.
+     Transparency is not supported by the postscript language, so objects
+     appear opaque in EPS and PS files in most software.
    - The unit planck_impedence has been renamed planck_impedance; the old
      spelling is still accepted.
    - Physical constants have been updated to their CODATA 2022 values, or their

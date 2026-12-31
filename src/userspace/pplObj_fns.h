@@ -33,7 +33,8 @@ pplObj *pplObjNum(pplObj *in, unsigned char amMalloced, double real, double imag
 pplObj *pplObjStr(pplObj *in, unsigned char amMalloced, unsigned char auxilMalloced, char *str);
 pplObj *pplObjBool(pplObj *in, unsigned char amMalloced, int stat);
 pplObj *pplObjDate(pplObj *in, unsigned char amMalloced, double unixTime);
-pplObj *pplObjColor(pplObj *in, unsigned char amMalloced, int scheme, double c1, double c2, double c3, double c4);
+pplObj *pplObjColor(pplObj *in, unsigned char amMalloced, int scheme, double c1, double c2, double c3, double c4,
+                    double alpha);
 pplObj *pplObjDict(pplObj *in, unsigned char amMalloced, unsigned char auxilMalloced, dict *d);
 pplObj *pplObjModule(pplObj *in, unsigned char amMalloced, unsigned char auxilMalloced, unsigned char frozen);
 pplObj *pplObjList(pplObj *in, unsigned char amMalloced, unsigned char auxilMalloced, list *l);

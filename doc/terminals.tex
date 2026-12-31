@@ -127,25 +127,25 @@ The following table lists the effects which each of these settings has:
 \begin{longtable}{p{3cm}p{9cm}}
 {\tt X11\_singleWindow} & Displays plots on the screen (in X11 windows, using \ghostview or other viewing application selected using the \indcmdt{set viewer}). Each time a new plot is generated, it replaces the old one, to prevent the desktop from becoming flooded with old plots.\footnote{The authors are aware of a bug, that this terminal can occasionally go blank when a new plot is generated. This is a known bug in \ghostview, and can be worked around by selecting File $\to$ Reload within the \ghostview\ window.} {\bf [default when running interactively; see below]}\\
 {\tt X11\_multiWindow} & As above, but each new plot appears in a new window, and the old plots remain visible. As many plots as may be desired can be left on the desktop simultaneously.\\
-{\tt X11\_persist} & As above, but plot windows remain open after Pyxplot closes.\\
+{\tt X11\_persist} & As above, but plot windows remain open after Pyxplot closes. {\bf [default when running scripts; see below]}\\
 {\tt bmp} & Sends output to a Windows bitmap ({\tt .bmp}) file. The filename for this file should be set using {\tt set output}. This is a bitmap graphics terminal. \index{bmp output}\\
-{\tt eps} & As above, but produces Encapsulated PostScript.\index{Encapsulated PostScript}\index{PostScript!Encapsulated}\\
+{\tt eps} & As above, but produces Encapsulated PostScript. {\bf [default when the screen is not available; see below]}\index{Encapsulated PostScript}\index{PostScript!Encapsulated}\\
 {\tt gif} & As above, but produces a gif image. This is a bitmap graphics terminal.\index{gif output}\\
 {\tt jpeg} & As above, but produces a jpeg image. This is a bitmap graphics terminal.\index{jpeg output}\\
 {\tt pdf} & As above, but produces pdf output.\index{pdf output}\\
 {\tt png} & As above, but produces a png image. This is a bitmap graphics terminal.\index{png output}\\
-{\tt postscript} & As above, but sends output to a PostScript file. {\bf [default when running non-interactively; see below]}\index{PostScript output}\\
+{\tt postscript} & As above, but sends output to a PostScript file.\index{PostScript output}\\
 {\tt svg} & As above, but produces an svg image.\footnote{The {\tt svg} output terminal is experimental and may be unstable. It relies upon the use of the {\tt svg} output device in Ghostscript, which may not be present on all systems.}\index{svg output}\\
 {\tt tiff} & As above, but produces a tiff image. This is a bitmap graphics terminal.\index{tiff output}\\
 {\tt color} & Allows datasets to be plotted in color. Automatically they will be displayed in a series of different colors, or alternatively colors may be specified using the {\tt with color} plot modifier (see below). {\bf [default]}\index{color output}\\
-{\tt color} & Equivalent US spelling of the above. \\
+{\tt colour} & Equivalent British spelling of the above. \\
 {\tt monochrome} & Opposite to the above; all datasets will be plotted in black by default.\index{monochrome output}\\
 {\tt dpi} & Sets the number of dots per inch at which rasterised graphic output should be sampled (i.e.\ the output image resolution)\\
 {\tt portrait} & Sets plots to be displayed in upright (normal) orientation. {\bf [default]}\index{portrait orientation}\\
 {\tt landscape} & Opposite of the above; produces side-ways plots. Not very useful when displayed on the screen, but you fit more on a sheet of paper that way around.\index{landscape orientation}\\
 {\tt invert} & Modifier for the bitmap output terminals identified above -- i.e.\ the {\tt bmp}, {\tt gif}, {\tt jpeg}, {\tt png} and {\tt tiff} terminals -- which produces output with inverted colors.\footnote{This terminal setting is useful for producing plots to embed in talk slideshows, which often contain bright text on a dark background. It only works when producing bitmapped output, though a similar effect can be achieved in PostScript using the {\tt set textcolor} and {\tt set axescolor} commands (see Section~\ref{sec:set_colors}).}\index{colors!inverting}\\
 {\tt noinvert} & Modifier for the bitmap output terminals identified above; opposite to the above. {\bf [default]}\\
-{\tt transparent} & Modifier for the {\tt gif} and {\tt png} terminals; produces output with a transparent background.\index{transparent terminal}\index{gif output!transparency}\index{png output!transparency}\\
+{\tt transparent} & Modifier for the {\tt gif} and {\tt png} terminals; produces output with a transparent background. This is not needed in order to draw objects in transparent colors (see Section~\ref{sec:transparent_output}).\index{transparent terminal}\index{gif output!transparency}\index{png output!transparency}\\
 {\tt solid} & Modifier for the {\tt gif} and {\tt png} terminals; opposite to the above. {\bf [default]}\\
 {\tt antialias} & Modifier for the bitmap output terminals identified above; produces antialiased output, with color boundaries smoothed to disguise the effects of pixelisation {\bf [default]}\\
 {\tt noantialias} & Modifier for the bitmap output terminals identified above; opposite to the above\\
@@ -159,10 +159,43 @@ The default terminal is normally {\tt X11\_singleWindow}. There are two
 exceptions to this.  When Pyxplot is not called from within an X11
 session\footnote{i.e.\ the environment variable {\tt DISPLAY} is not set.}, and
 it therefore cannot open graphical display windows, the default terminal
-changes to {\tt eps}.  When Pyxplot is used non-interactively -- i.e.\ one or
+changes to {\tt eps}. The same happens if no viewer was found when Pyxplot was
+installed, and if commands are piped into Pyxplot rather than being typed.  When Pyxplot is used non-interactively -- i.e.\ one or
 more command scripts are specified on the command line, and Pyxplot exits as
 soon as it finishes executing them -- the {\tt X11\_persist} terminal becomes
 default, since it does not close plot windows when Pyxplot exits.
+
+\section{Transparent colors}
+\label{sec:transparent_output}
+\index{transparency!output formats}\index{PostScript!transparency}
+
+As described in Section~\ref{sec:transparency}, objects may be drawn in colors
+which are partially transparent, and images which are partially transparent may be
+placed on multiplot canvases. How these appear depends on the output format:
+
+\begin{longtable}{p{3cm}p{9cm}}
+{\tt pdf} & Transparency is preserved, and graphics remain in vector format. Images keep their alpha channels.\\
+{\tt png} & Transparency is preserved. If the {\tt transparent} terminal option is also set, so that the output has no background, then the output is itself partially transparent.\\
+{\tt bmp}, {\tt gif}, {\tt jpeg}, {\tt tiff} & Objects on the canvas can be seen through each other. These formats cannot store partial transparency, and so transparent objects are blended with a white background. In {\tt gif} output with the {\tt transparent} option, each pixel is either opaque or completely transparent.\\
+{\tt eps}, {\tt postscript} & Transparent objects appear opaque in most software.\\
+{\tt X11} terminals & Depends on the viewer which is used, as described below.\\
+\end{longtable}
+
+The PostScript language does not support transparency. Pyxplot uses extensions to
+the language which are only understood by Ghostscript, and only if it is run with
+the command-line option {\tt -dALLOWPSTRANSPARENCY}. Pyxplot uses this option when
+it converts its output to other formats, but other software does not. Any other
+program which reads Pyxplot's {\tt eps} or {\tt postscript} output, including {\tt
+latex} and {\tt dvips}, draws all objects as opaque, and Pyxplot gives a warning
+when writing such files. The {\tt pdf} terminal should be used instead. If an
+{\tt eps} file made by Pyxplot is placed on a multiplot canvas using the
+\indcmdt{eps}, any transparency which it uses is preserved.
+
+When plots are displayed on the screen, \ghostview\ is started with an option
+which enables these extensions. Any other viewer selected using the \indcmdt{set
+viewer} is given a {\tt pdf} file if any transparent colors are used, and a
+PostScript file otherwise, and so needs to be able to display both; {\tt okular} is
+one example.
 
 \section{PostScript output}
 

@@ -1,0 +1,8 @@
+$\displaystyle a\left[1:3\right]$
+$\displaystyle a\left[1:\right]$
+$\displaystyle a\left[:3\right]$
+$\displaystyle a\left[:\right]$
+$\displaystyle a\left[1\right]$
+$\displaystyle \textrm{``hello''}\left[1:3\right]$
+$\displaystyle a\left[1\right]>1\,?\,a\left[0\right]:a\left[2\right]$
+$\displaystyle \textrm{ not }a\left[1:2\right].\mathrm{len}\left( \right) $

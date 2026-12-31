@@ -31,6 +31,7 @@ typedef struct withWords {
     int Col1234Space, FillCol1234Space;
     double color1, color2, color3, color4; // Alternatives to the color and fillcolor settings, RGB settings
     double fillcolor1, fillcolor2, fillcolor3, fillcolor4;
+    double colorAlpha, fillcolorAlpha; // Opacities of colors given by their components; 0=transparent; 1=opaque
     pplExpr *EXPlinetype, *EXPlinewidth, *EXPpointlinewidth, *EXPpointsize,
             *EXPpointtype; // Alternatives to the above, where expressions are evaluated per use, e.g. $4
     pplExpr *EXPcolor, *EXPfillcolor;

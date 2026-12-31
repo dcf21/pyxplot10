@@ -45,6 +45,7 @@
 #include "epsMaker/canvasDraw.h"
 #include "canvasItems.h"
 #include "coreUtils/errorReport.h"
+#include "settings/colors.h"
 #include "settings/settings.h"
 #include "settings/withWords_fns.h"
 #include "settings/settingTypes.h"
@@ -539,8 +540,6 @@ int eps_plot_contourmap(EPSComm *x, dataTable *data, const unsigned char ThreeDi
                                                                           : x->current->settings.SamplesY;
     int i, j, cn, face, xcell, ycell;
     double xo, yo, Lx, Ly, ThetaX, ThetaY, xpos, ypos;
-    double col = GSL_NAN, col1 = -1, col2 = -1, col3 = -1, col4 = -1, fc = GSL_NAN, fc1 = -1, fc2 = -1, fc3 = -1,
-           fc4 = -1;
     unsigned char *flags;
     char c1name[] = "c1";
     pplObj *CVar = NULL, CDummy;
@@ -819,8 +818,8 @@ GOT_CONTOURS:
                                       &pd->ww_final.pointlinewidth,
                                       &pd->ww_final.pointsize,
                                       NULL,
-                                      &col,
-                                      &fc,
+                                      NULL,
+                                      NULL,
                                       NULL};
                     int *outI[] = {&pd->ww_final.linetype, NULL, NULL, NULL, &pd->ww_final.pointtype, NULL, NULL, NULL};
                     unsigned char *flagU[] = {&pd->ww_final.USElinetype,
@@ -850,6 +849,35 @@ GOT_CONTOURS:
                         ppl_tbWrite(x->c);
                         ppl_tbClear(x->c);
                         ppl_stackClean(x->c, stkLevelOld); // Discard anything left on the stack
+                        continue;
+                    }
+                    // Colors may be color objects, or numbers which select colors from the palette
+                    if ((expr[i] == pd->ww_final.EXPcolor) || (expr[i] == pd->ww_final.EXPfillcolor)) {
+                        withWords *const ww = &pd->ww_final;
+                        int failed;
+                        // Store the color as either the line color or the fill color
+                        if (expr[i] == ww->EXPcolor)
+                            failed = ppl_colorFromObj(x->c, outval, &ww->color, &ww->Col1234Space, NULL, &ww->color1,
+                                                      &ww->color2, &ww->color3, &ww->color4, &ww->colorAlpha,
+                                                      &ww->USEcolor, &ww->USEcolor1234, msg);
+                        else
+                            failed = ppl_colorFromObj(x->c, outval, &ww->fillcolor, &ww->FillCol1234Space, NULL,
+                                                      &ww->fillcolor1, &ww->fillcolor2, &ww->fillcolor3,
+                                                      &ww->fillcolor4, &ww->fillcolorAlpha, &ww->USEfillcolor,
+                                                      &ww->USEfillcolor1234, msg);
+                        // Report an expression which did not give a color
+                        if (failed) ppl_error(&x->c->errcontext, ERR_NUMERICAL, -1, -1, msg);
+                        else if (expr[i] == ww->EXPcolor) ww->AUTOcolor = 0;
+                        ppl_stackClean(x->c, stkLevelOld); // Discard anything left on the stack
+                        continue;
+                    }
+                    // The result must be a number
+                    if (outval->objType != PPLOBJ_NUM) {
+                        ppl_snprintfTrunc(
+                                msg, sizeof(msg),
+                                "The style expression <%s> yielded a result which was not a number but has type <%s>.",
+                                expr[i]->ascii, pplObjTypeNames[outval->objType]);
+                        ppl_error(&x->c->errcontext, ERR_NUMERICAL, -1, -1, msg);
                         continue;
                     }
                     // The result must be dimensionless
@@ -893,61 +921,6 @@ GOT_CONTOURS:
                 }
                 ppl_stackClean(x->c, stkLevelOld); // Discard anything left on the stack
 
-                // Colors given by their components
-                if ((col1 >= 0.0) && (col2 >= 0.0) && (col3 >= 0.0) &&
-                    ((pd->ww_final.Col1234Space != SW_COLSPACE_CMYK) || (col4 >= 0.0))) {
-                    pd->ww_final.color1 = col1;
-                    pd->ww_final.color2 = col2;
-                    pd->ww_final.color3 = col3;
-                    pd->ww_final.color4 = col4;
-                    pd->ww_final.USEcolor = 0;
-                    pd->ww_final.USEcolor1234 = 1;
-                    pd->ww_final.AUTOcolor = 0;
-                }
-                if ((fc1 >= 0.0) && (fc2 >= 0.0) && (fc3 >= 0.0) &&
-                    ((pd->ww_final.FillCol1234Space != SW_COLSPACE_CMYK) || (fc4 >= 0.0))) {
-                    pd->ww_final.fillcolor1 = fc1;
-                    pd->ww_final.fillcolor2 = fc2;
-                    pd->ww_final.fillcolor3 = fc3;
-                    pd->ww_final.fillcolor4 = fc4;
-                    pd->ww_final.USEfillcolor = 0;
-                    pd->ww_final.USEfillcolor1234 = 1;
-                }
-
-                // A color given as a number selects a color from the palette
-                if (gsl_finite(col)) {
-                    int j;
-                    for (j = 1; j < PALETTE_LENGTH; j++)
-                        if (x->c->set->palette_current[j] == -1) break;
-                    int palette_index = (((int) col) - 1) % j;
-                    while (palette_index < 0) palette_index += j;
-                    pd->ww_final.color = x->c->set->palette_current[palette_index];
-                    pd->ww_final.Col1234Space = x->c->set->paletteS_current[palette_index];
-                    pd->ww_final.color1 = x->c->set->palette1_current[palette_index];
-                    pd->ww_final.color2 = x->c->set->palette2_current[palette_index];
-                    pd->ww_final.color3 = x->c->set->palette3_current[palette_index];
-                    pd->ww_final.color4 = x->c->set->palette4_current[palette_index];
-                    pd->ww_final.USEcolor1234 = (pd->ww_final.color == 0);
-                    pd->ww_final.AUTOcolor = 0;
-                    pd->ww_final.USEcolor = (pd->ww_final.color > 0);
-                }
-                // A fill color given as a number selects a color from the palette
-                if (gsl_finite(fc)) {
-                    int j;
-                    for (j = 1; j < PALETTE_LENGTH; j++)
-                        if (x->c->set->palette_current[j] == -1) break;
-                    int palette_index = (((int) fc) - 1) % j;
-                    while (palette_index < 0) palette_index += j;
-                    pd->ww_final.fillcolor = x->c->set->palette_current[palette_index];
-                    pd->ww_final.FillCol1234Space = x->c->set->paletteS_current[palette_index];
-                    pd->ww_final.fillcolor1 = x->c->set->palette1_current[palette_index];
-                    pd->ww_final.fillcolor2 = x->c->set->palette2_current[palette_index];
-                    pd->ww_final.fillcolor3 = x->c->set->palette3_current[palette_index];
-                    pd->ww_final.fillcolor4 = x->c->set->palette4_current[palette_index];
-                    pd->ww_final.USEfillcolor1234 = (pd->ww_final.fillcolor == 0);
-                    pd->ww_final.USEfillcolor = (pd->ww_final.fillcolor > 0);
-                }
-
                 // Advance automatic plot styles
                 if (pd->ww_final.AUTOcolor) {
                     int j;
@@ -965,6 +938,7 @@ GOT_CONTOURS:
                         pd->ww_final.color2 = x->c->set->palette2_current[i];
                         pd->ww_final.color3 = x->c->set->palette3_current[i];
                         pd->ww_final.color4 = x->c->set->palette4_current[i];
+                        pd->ww_final.colorAlpha = x->c->set->paletteA_current[i];
                         pd->ww_final.USEcolor1234 = 1;
                     }
                 } else if (pd->ww_final.AUTOlinetype) pd->ww_final.linetype = pd->ww_final.AUTOlinetype + clist[cn].i;
@@ -1076,6 +1050,7 @@ GOT_CONTOURS:
                     ww.color2 = x->current->settings.TextColor2;
                     ww.color3 = x->current->settings.TextColor3;
                     ww.color4 = x->current->settings.TextColor4;
+                    ww.colorAlpha = x->current->settings.TextColorAlpha;
                     ww.USEcolor1234 = 1;
                 }
                 eps_core_SetColor(x, &ww, 1);

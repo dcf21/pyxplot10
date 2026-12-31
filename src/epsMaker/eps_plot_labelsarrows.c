@@ -348,6 +348,7 @@ void eps_plot_labelsarrows(EPSComm *x, const double origin_x, const double origi
         ww_default.color2 = x->current->settings.TextColor2;
         ww_default.color3 = x->current->settings.TextColor3;
         ww_default.color4 = x->current->settings.TextColor4;
+        ww_default.colorAlpha = x->current->settings.TextColorAlpha;
         ww_default.USEcolor = 0;
         ww_default.USEcolor1234 = 1;
     }

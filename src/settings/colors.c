@@ -43,6 +43,7 @@
 #include "userspace/context.h"
 #include "userspace/pplObj.h"
 #include "userspace/pplObjCmp.h"
+#include "userspace/unitsDisp.h"
 #include "pplConstants.h"
 
 //! ppl_colorFromDict - Read a color or fill color specified in a parsed command, and report an error if it is
@@ -60,20 +61,21 @@
 //! \param [out] outcol2 - Set to the second component of the color
 //! \param [out] outcol3 - Set to the third component of the color
 //! \param [out] outcol4 - Set to the fourth component of the color (CMYK only)
+//! \param [out] outalpha - Set to the opacity of the color, from 0 (transparent) to 1 (opaque)
 //! \param [out] USEcol - Set to true if <outcol> was set
 //! \param [out] USEcol1234 - Set to true if the color components <outcol1>...<outcol4> were set
 //! \return Zero on success, or one if the color was invalid
 
 int ppl_colorFromDict(ppl_context *c, const parserOutput *in, const parserLine *pl, const int *ptab, int stkbase,
                       const int fillColor, int *outcol, int *outcolspace, pplExpr **EXPoutcol, double *outcol1,
-                      double *outcol2, double *outcol3, double *outcol4, unsigned char *USEcol,
+                      double *outcol2, double *outcol3, double *outcol4, double *outalpha, unsigned char *USEcol,
                       unsigned char *USEcol1234) {
     const int pos = ptab[fillColor ? PARSE_INDEX_fillcolor : PARSE_INDEX_color];
     const pplObj *col = &in->stk[stkbase + pos];
     char msg[PPL_MSG_LENGTH];
     if (pos < 0) return 0;
-    const int s = ppl_colorFromObj(c, col, outcol, outcolspace, EXPoutcol, outcol1, outcol2, outcol3, outcol4, USEcol,
-                             USEcol1234, msg);
+    const int s = ppl_colorFromObj(c, col, outcol, outcolspace, EXPoutcol, outcol1, outcol2, outcol3, outcol4, outalpha,
+                                   USEcol, USEcol1234, msg);
     if (s) ppl_error(&c->errcontext, ERR_INTERNAL, -1, -1, msg);
     return s;
 }
@@ -89,6 +91,7 @@ int ppl_colorFromDict(ppl_context *c, const parserOutput *in, const parserLine *
 //! \param [out] outcol2 - Set to the second component of the color
 //! \param [out] outcol3 - Set to the third component of the color
 //! \param [out] outcol4 - Set to the fourth component of the color (CMYK only)
+//! \param [out] outalpha - Set to the opacity of the color, from 0 (transparent) to 1 (opaque)
 //! \param [out] USEcol - Set to true if <outcol> was set
 //! \param [out] USEcol1234 - Set to true if the color components <outcol1>...<outcol4> were set
 //! \param [out] errText - Character buffer of at least PPL_MSG_LENGTH bytes, into which an error message is written
@@ -96,8 +99,8 @@ int ppl_colorFromDict(ppl_context *c, const parserOutput *in, const parserLine *
 //! \return Zero on success, or one if the object did not describe a valid color
 
 int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcolspace, pplExpr **EXPoutcol,
-                     double *outcol1, double *outcol2, double *outcol3, double *outcol4, unsigned char *USEcol,
-                     unsigned char *USEcol1234, char *errText) {
+                     double *outcol1, double *outcol2, double *outcol3, double *outcol4, double *outalpha,
+                     unsigned char *USEcol, unsigned char *USEcol1234, char *errText) {
     // The color may be specified in several ways, distinguished by the type of the object
     switch (col->objType) {
         case PPLOBJ_ZOM: // no color specified
@@ -126,6 +129,7 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
             {
                 double r1, g1, b1, r2, g2, b2;
                 double i11, i12, i13, i14, i21, i22, i23, i24;
+                double a1 = 1, a2 = 1; // The opacities of the two colors; named colors are always opaque
                 int s1, s2;
                 // Fetch the first of the two palette colors being mixed: named colors are stored as color numbers, and
                 // other colors as components in some color space
@@ -145,6 +149,7 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
                     i12 = c->set->palette2_current[palette_index1];
                     i13 = c->set->palette3_current[palette_index1];
                     i14 = c->set->palette4_current[palette_index1];
+                    a1 = c->set->paletteA_current[palette_index1];
                 }
                 // Fetch the second of the two palette colors being mixed, in the same way
                 if (c->set->palette_current[palette_index2] > 0) {
@@ -163,6 +168,7 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
                     i22 = c->set->palette2_current[palette_index2];
                     i23 = c->set->palette3_current[palette_index2];
                     i24 = c->set->palette4_current[palette_index2];
+                    a2 = c->set->paletteA_current[palette_index2];
                 }
                 // Convert both colors to RGB, so that they can be mixed in proportion to the weights w1 and w2
                 if (s1 == SW_COLSPACE_RGB) {
@@ -182,6 +188,7 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
                 *outcolspace = SW_COLSPACE_CMYK;
                 pplcol_RGBtoCMYK(r1 * w1 + r2 * w2, g1 * w1 + g2 * w2, b1 * w1 + b2 * w2, outcol1, outcol2, outcol3,
                                  outcol4);
+                *outalpha = a1 * w1 + a2 * w2;
                 if (USEcol != NULL) *USEcol = 0;
                 if (USEcol1234 != NULL) *USEcol1234 = 1;
             }
@@ -195,6 +202,7 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
             *outcol2 = col->exponent[9];
             *outcol3 = col->exponent[10];
             *outcol4 = col->exponent[11];
+            *outalpha = col->exponent[12];
             if (USEcol != NULL) *USEcol = (*outcol > 0);
             if (USEcol1234 != NULL) *USEcol1234 = (*outcol == 0);
             return 0;
@@ -229,4 +237,16 @@ int ppl_colorFromObj(ppl_context *c, const pplObj *col, int *outcol, int *outcol
         }
     }
     return 1;
+}
+
+//! ppl_colorAlphaPrint - Write the opacity of a color as the final argument of a call to rgb(), hsb() or cmyk(),
+//! including the comma before it. Nothing is written if the color is opaque, as the argument is then unnecessary.
+//! \param [in] c - The Pyxplot context
+//! \param [in] alpha - The opacity of the color, from 0 (transparent) to 1 (opaque)
+//! \param [out] out - Character buffer into which to write the argument
+//! \param [in] outLen - The size of the buffer <out>
+
+void ppl_colorAlphaPrint(ppl_context *c, const double alpha, char *out, const size_t outLen) {
+    out[0] = '\0';
+    if (alpha < 1) ppl_snprintfTrunc(out, outLen, ",%s", ppl_numericDisplayDefault(c, alpha, 0));
 }

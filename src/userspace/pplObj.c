@@ -178,10 +178,11 @@ pplObj *pplObjDate(pplObj *in, const unsigned char amMalloced, const double unix
 //! \param [in] c2 - The second color component
 //! \param [in] c3 - The third color component
 //! \param [in] c4 - The fourth color component (CMYK only)
+//! \param [in] alpha - The opacity of the color, from 0 (completely transparent) to 1 (opaque)
 //! \return Pointer to <in>
 
 pplObj *pplObjColor(pplObj *in, const unsigned char amMalloced, const int scheme, double c1, double c2, double c3,
-                    double c4) {
+                    double c4, double alpha) {
     if (c1 < 0) c1 = 0;
     if (c1 > 1) c1 = 1;
     if (c2 < 0) c2 = 0;
@@ -190,6 +191,8 @@ pplObj *pplObjColor(pplObj *in, const unsigned char amMalloced, const int scheme
     if (c3 > 1) c3 = 1;
     if (c4 < 0) c4 = 0;
     if (c4 > 1) c4 = 1;
+    if (alpha < 0) alpha = 0;
+    if (alpha > 1) alpha = 1;
     in->objType = PPLOBJ_COL;
     in->auxil = NULL;
     in->objPrototype = &pplObjPrototypes[PPLOBJ_COL];
@@ -206,6 +209,7 @@ pplObj *pplObjColor(pplObj *in, const unsigned char amMalloced, const int scheme
     in->exponent[9] = c2;
     in->exponent[10] = c3;
     in->exponent[11] = c4;
+    in->exponent[12] = alpha;
     return in;
 }
 
@@ -780,6 +784,14 @@ pplObj *pplObjDeepCpy(pplObj *out, pplObj *in, const int deep, const unsigned ch
             out->amMalloced = outMalloced;
             out->auxil = (void *) (d = ppl_dictInit(useMalloc));
             if (out->auxil == NULL) return NULL;
+            // A class instance also needs its own copy of the pointer to its class
+            if (t == PPLOBJ_USER) {
+                pplObj *p = (pplObj *) malloc(sizeof(pplObj));
+                if (p == NULL) return NULL;
+                pplObjCpy(p, in->objPrototype, 0, 1, 1);
+                p->refCount = 1;
+                out->objPrototype = p;
+            }
             // Copy each member into the new dictionary
             while ((item = (pplObj *) ppl_dictIterate(&di, &key)) != NULL) {
                 pplObj v;

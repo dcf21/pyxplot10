@@ -575,7 +575,7 @@ See fft.
 
 image#[#item#\labid\rab#]#\labfilename\rab#[#at#\labvector\rab#]\\#########[#rotate#\labangle\rab#]#[#width#\lablength\rab#]\\#########[#height#\lablength\rab]#[#smooth#]\\#########[#notransparent#]#[#transparent#rgb#\labr\rab:\labg\rab:\labb\rab#]\\
 
-The image command allows graphical images to be inserted onto the current multiplot canvas from files on disk. Input graphical images may be in bitmap, gif, jpeg or png formats; the file type of each image is automatically detected. The at modifier can be used to specify where the image should be placed on the vector graphics canvas; if it is not, then the image is placed at the origin. The settings texthalign and textvalign determined how the image is aligned relatively to this reference point - for example, whether its bottom left corner or its center is placed at the reference point. The rotate modifier can be used to rotate images by any angle, measured in degrees counter-clockwise. The width or height modifiers can be used to specify the width or height with which images should be rendered; both should be specified in centimeters. If neither is specified then images are rendered with the native dimensions specified within the metadata present in the image file (if any). If both are specified, then the aspect ratio of the image is changed. The keyword smooth may optionally be supplied to cause the pixels of images to be interpolated[*]. Images which include transparency are supported. The optional keyword notransparent may be supplied to cause transparent regions to be filled with the image's default background color. Alternatively, an RGB color may be specified in the form rgb\labr\rab:\labg\rab:\labb\rab after the keyword transparent to cause that particular color to become transparent; the three components of the RGB color should be in the range0 to255. All vector graphics objects placed on multiplot canvases receive unique identification numbers which count sequentially from one, and which may be listed using the list command. By reference to these numbers, they can be deleted and subsequently restored with the delete and undelete commands respectively. * -- Many commonly-used PostScript display engines, including Ghostscript, do not support this functionality.
+The image command allows graphical images to be inserted onto the current multiplot canvas from files on disk. Input graphical images may be in bitmap, gif, jpeg or png formats; the file type of each image is automatically detected. The at modifier can be used to specify where the image should be placed on the vector graphics canvas; if it is not, then the image is placed at the origin. The settings texthalign and textvalign determined how the image is aligned relatively to this reference point - for example, whether its bottom left corner or its center is placed at the reference point. The rotate modifier can be used to rotate images by any angle, measured in degrees counter-clockwise. The width or height modifiers can be used to specify the width or height with which images should be rendered; both should be specified in centimeters. If neither is specified then images are rendered with the native dimensions specified within the metadata present in the image file (if any). If both are specified, then the aspect ratio of the image is changed. The keyword smooth may optionally be supplied to cause the pixels of images to be interpolated[*]. Images which include transparency are supported. If a png image has an alpha channel, or a palette which includes transparent colors, then other objects on the canvas can be seen through its transparent and partially transparent regions. PostScript has no support for partial transparency, and so in most software which displays Pyxplot's eps and postscript output, regions which are partially transparent appear blended with the image's default background color. The optional keyword notransparent may be supplied to cause transparent regions to be filled with the image's default background color. Alternatively, an RGB color may be specified in the form rgb\labr\rab:\labg\rab:\labb\rab after the keyword transparent to cause that particular color to become transparent; the three components of the RGB color should be in the range0 to255. All vector graphics objects placed on multiplot canvases receive unique identification numbers which count sequentially from one, and which may be listed using the list command. By reference to these numbers, they can be deleted and subsequently restored with the delete and undelete commands respectively. * -- Some software which displays PostScript files ignores this setting, though Ghostscript supports it.
 
   </image>
   <interpolate>
@@ -1093,7 +1093,7 @@ The setting colormap is used to specify the mapping between ordinate values and 
 
 set#c1range#[*:*]#renormalise\\set#colormap#rgb(c1,c1,c1)\\
 
-If a mask expression is supplied, then any areas in a color map where this expression evaluates to false (or zero) are made transparent. 
+If a mask expression is supplied, then any areas in a color map where this expression evaluates to false (or zero) are made completely transparent. The color expression may also yield colors which are partially transparent, for example rgb(1,0,0,c1). 
 
    </colormap>
    <contours>
@@ -1101,6 +1101,8 @@ If a mask expression is supplied, then any areas in a color map where this expre
 set#contours#[#(#\labnumber\rab#|\\###############"("#{#\labvalue\rab#}#")"#)#]\\#############[#(label#|#nolabel)#]\\
 
 The setting contours is used to define the set of ordinate values for which contours are drawn when using the contourmap plot style. If \labnumber\rab is specified, the contours are evenly spaced - either linearly or logarithmically, depending upon the state of the logscale c1 setting - between the values specified in the c1range setting. Otherwise, the list of ordinate values may be specified as a ()-bracketed comma-separated list. If the option label is specified, then each contour is labelled with the ordinate value that it follows. If the option nolabel is specified, then the contours are not labelled. 
+
+If the color used to draw a contour map is given as an expression, for example with contourmap color rgb(c1,0,1-c1), then it may use the variable c1, which is set to the ordinate value that each contour follows. 
 
    </contours>
    <c1range>
@@ -1767,7 +1769,7 @@ would cause data files to be plotted, by default, using points and functions usi
    </style_data_--_style_function>
    <terminal>
 
-set#terminal#(#X11_singleWindow#|#X11_multiWindow#|#X11_persist#|\\###############bmp#|#eps#|#gif#|#jpeg#|#pdf#|#png#|#postscript#|\\###############svg#|#tiff#)\\#############(#color#|#color#|#monochrome#)\\#############(#dpi#\labvalue\rab#)\\#############(#portrait#|#landscape#)\\#############(#invert#|#noinvert#)\\#############(#transparent#|#solid#)\\#############(#antialias#|#noantialias#)\\#############(#enlarge#|#noenlarge#)\\
+set#terminal#(#X11_singleWindow#|#X11_multiWindow#|#X11_persist#|\\###############bmp#|#eps#|#gif#|#jpeg#|#pdf#|#png#|#postscript#|\\###############svg#|#tiff#)\\#############(#color#|#colour#|#monochrome#)\\#############(#dpi#\labvalue\rab#)\\#############(#portrait#|#landscape#)\\#############(#invert#|#noinvert#)\\#############(#transparent#|#solid#)\\#############(#antialias#|#noantialias#)\\#############(#enlarge#|#noenlarge#)\\
 
 The set terminal command controls the graphical format in which Pyxplot renders plots and multiplot canvases, for example configuring whether it should output plots to files or display them in a window on the screen. Various options can also be set within many of the graphical formats which Pyxplot supports using this command. The following graphical formats are supported: X11_singleWindow, X11_multiWindow, X11_persist, bmp, eps, gif, jpeg, pdf, png, postscript, svg[*], tiff. To select one of these formats, simply type the name of the desired format after the set terminal command. To obtain more details on each, see the subtopics below. The following settings, which can also be typed following the set terminal command, are used to change the options within some of these graphic formats: color, monochrome, dpi, portrait, landscape, invert, noinvert, transparent, solid, enlarge, noenlarge. Details of each of these can be found below. 
     <antialias>
@@ -1785,14 +1787,14 @@ The bmp terminal renders output as Windows bitmap images. The filename to which 
 The color terminal option causes plots to be produced in color; this is the default behaviour. 
 
     </color>
-    <color>
+    <colour>
 
-The color terminal option is the US-English equivalent of color. 
+The colour terminal option is the British-English equivalent of color. 
 
-    </color>
+    </colour>
     <dpi>
 
-When Pyxplot is set to produce bitmap graphics output, using the bmp, gif, jpg or png terminals, the setting dpi changes the number of dots per inch with which these graphical images are produced. That is to say, it changes the image resolution of the output images. For example, 
+When Pyxplot is set to produce bitmap graphics output, using the bmp, gif, jpeg, png or tiff terminals, the setting dpi changes the number of dots per inch with which these graphical images are produced. That is to say, it changes the image resolution of the output images. For example, 
 
 set#terminal#dpi#100\\
 
@@ -1806,7 +1808,7 @@ The enlarge terminal option causes plots and multiplot canvases to be enlarged o
     </enlarge>
     <eps>
 
-Sends output to Encapsulated PostScript (eps) files. The filename to which output should be sent can be set using the set output command; the default is pyxplot.eps. This terminal produces images suitable for including in, for example, LaTeX documents. 
+Sends output to Encapsulated PostScript (eps) files. The filename to which output should be sent can be set using the set output command; the default is pyxplot.eps. This terminal produces images suitable for including in, for example, LaTeX documents. Objects drawn in transparent colors appear opaque in most software which displays eps files. 
 
     </eps>
     <gif>
@@ -1846,12 +1848,12 @@ The noenlarge terminal option causes the output not to be scaled to fit within t
     </noenlarge>
     <noinvert>
 
-The noinvert terminal option causes the bitmap terminals (i.e. gif, jpeg, png) to produce normal output without inverted colors. This is the opposite of the inverse option. 
+The noinvert terminal option causes the bitmap terminals (i.e. bmp, gif, jpeg, png and tiff) to produce normal output without inverted colors. This is the opposite of the invert option. 
 
     </noinvert>
     <pdf>
 
-The pdf terminal renders output in Adobe's Portable Document Format (PDF). 
+The pdf terminal renders output in Adobe's Portable Document Format (PDF). The filename to which output should be sent can be set using the set output command; the default is pyxplot.pdf. This is the only vector graphics format in which objects can be drawn in transparent colors. 
 
     </pdf>
     <png>
@@ -1866,7 +1868,7 @@ The portrait terminal option causes Pyxplot's output to be displayed in upright 
     </portrait>
     <postscript>
 
-The postscript terminal renders output as PostScript files. The filename to which output should be sent can be set using the set output command; the default is pyxplot.ps. This terminal produces non-encapsulated PostScript suitable for sending directly to a printer; it should not be used for producing images to be embedded in documents, for which the eps terminal should be used. 
+The postscript terminal renders output as PostScript files. The filename to which output should be sent can be set using the set output command; the default is pyxplot.ps. This terminal produces non-encapsulated PostScript suitable for sending directly to a printer; it should not be used for producing images to be embedded in documents, for which the eps terminal should be used. Objects drawn in transparent colors appear opaque in most software which displays PostScript files. 
 
     </postscript>
     <solid>
@@ -1876,7 +1878,7 @@ The solid option causes the gif and png terminals to produce output with a non-t
     </solid>
     <transparent>
 
-The transparent terminal option causes the gif and png terminals to produce output with a transparent background. 
+The transparent terminal option causes the gif and png terminals to produce output with a transparent background. It is not needed in order to draw objects in transparent colors. 
 
     </transparent>
     <X11_multiWindow>
@@ -1925,6 +1927,17 @@ The setting textvalign controls how text labels are justified vertically with re
 set#textvalign#bottom\\set#textvalign#center\\set#textvalign#top\\
 
    </textvalign>
+   <timezone>
+
+set#timezone#\labtimezone\rab\\
+
+The set timezone command sets the name of the default timezone that Pyxplot uses when handling date objects. It should take the form of a tz database timezone name, for example Europe/London. If universal time is required, UTC may be specified as the timezone. For example: 
+
+set#timezone#Europe/Paris\\set#timezone#America/New_York\\set#timezone#UTC\\
+
+Note that it is not permitted to set a timezone such as GMT, EDT or CEST; a place should be specified, and Pyxplot will use the local time from that location. 
+
+   </timezone>
    <title>
 
 set#title#\labtitle\rab\\
@@ -1999,6 +2012,8 @@ set#viewer#evince\\set#viewer#/usr/bin/okular\\
 Additional commandline switches may also be provided after the name of the application to be used, as in the example 
 
 set#viewer#gv#--grayscale\\
+
+If objects are drawn in transparent colors, viewers other than gv are given a pdf file rather than a PostScript file, and so need to be able to display both. 
 
    </viewer>
    <vrange>

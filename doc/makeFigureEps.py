@@ -82,8 +82,9 @@ def make_figures(pyxplot: str, testing: bool) -> None:
         for eps in sorted(glob.glob(os.path.join(EPS_DIR, "*.eps"))):
             logging.info("Converting example <{}> to pdf...".format(os.path.split(eps)[1]))
             pdf: str = eps[:-4] + ".pdf"
-            subprocess.run(["gs", "-dQUIET", "-dSAFER", "-P-", "-dBATCH", "-dNOPAUSE", "-dEPSCrop", "-sDEVICE=pdfwrite",
-                            "-sOutputFile={}".format(pdf), eps])
+            # Transparency is an extension to PostScript, which Ghostscript only allows if asked
+            subprocess.run(["gs", "-dQUIET", "-dSAFER", "-P-", "-dBATCH", "-dNOPAUSE", "-dEPSCrop",
+                            "-dALLOWPSTRANSPARENCY", "-sDEVICE=pdfwrite", "-sOutputFile={}".format(pdf), eps])
 
 
 # Do it right away if we're run as a script

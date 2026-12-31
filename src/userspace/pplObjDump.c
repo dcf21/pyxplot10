@@ -134,6 +134,11 @@ void pplObjDump(ppl_context *c, pplObj *o, FILE *output) {
                 fprintf(output, ",");
                 fprintf(output, "%s", ppl_numericDisplay(o->exponent[11], c->numdispBuff[0], NSigFigs, 0));
             }
+            // The opacity of the color is an optional final argument, only written if the color is not opaque
+            if (o->exponent[12] < 1) {
+                fprintf(output, ",");
+                fprintf(output, "%s", ppl_numericDisplay(o->exponent[12], c->numdispBuff[0], NSigFigs, 0));
+            }
             fprintf(output, ")");
             break;
         }

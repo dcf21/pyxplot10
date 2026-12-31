@@ -1,0 +1,10 @@
+# The window functions applied to data before Fourier transforming it are all symmetric. The transform of real, symmetric
+# data is therefore real, except that the samples are not quite centered on zero. The BartlettHann window used not to be.
+set numerics complex
+f(x) = exp(-pi*x**2)
+foreach w in ["rectangular", "hamming", "hann", "cosine", "lanczos", "bartlett", "triangular", "gauss", "bartletthann", \
+              "blackman"] {
+ exec "fft [-10:10:0.05] g() of f() window %s" % (w)
+ assert abs(Re(g(0)) - 1) < 0.04 "The %s window gave the wrong amplitude" % (w)
+ assert abs(Im(g(1))) < 1e-6 "The %s window is not symmetric" % (w)
+}

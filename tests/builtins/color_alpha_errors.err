@@ -1,0 +1,72 @@
+
+Type error:
+
+In piped input, line 3, position 6 below:
+ print rgb(1,0)
+In piped input, line 3, position 3 below:
+
+ rgb(1,0)
+   /|\
+    |
+Function takes a minimum of 3 arguments; 2 supplied.
+
+
+Type error:
+
+In piped input, line 4, position 6 below:
+ print rgb(1,0,0,0.5,0)
+In piped input, line 4, position 3 below:
+
+ rgb(1,0,0,0.5,0)
+   /|\
+    |
+Function takes a maximum of 4 arguments; 5 supplied.
+
+
+Type error:
+
+In piped input, line 5, position 6 below:
+ print gray(1,0.5,0)
+In piped input, line 5, position 4 below:
+
+ gray(1,0.5,0)
+    /|\
+     |
+Function takes a maximum of 2 arguments; 3 supplied.
+
+
+Type error:
+
+In piped input, line 6, position 6 below:
+ print cmyk(0,0,0,0,0.5,0)
+In piped input, line 6, position 4 below:
+
+ cmyk(0,0,0,0,0.5,0)
+    /|\
+     |
+Function takes a maximum of 5 arguments; 6 supplied.
+
+
+Type error:
+
+In piped input, line 7, position 6 below:
+ print rgb(1,0,0,"a")
+In piped input, line 7, position 3 below:
+
+ rgb(1,0,0,"a")
+   /|\
+    |
+Function required numeric arguments; argument 4 has type <string>.
+
+
+Type error:
+
+In piped input, line 8, position 6 below:
+ print rgb(1,0,0,1*unit(m))
+In piped input, line 8, position 3 below:
+
+ rgb(1,0,0,1*unit(m))
+   /|\
+    |
+Function requires dimensionless arguments; argument 4 has dimensions of <m>.
+

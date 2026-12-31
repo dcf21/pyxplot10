@@ -236,15 +236,15 @@ void ppl_fnCall(ppl_context *context, pplExpr *inExpr, const int inExprCharPos, 
             case PPLOBJ_COL:
                 // color(): black, or color(x): a copy of a color or palette color
                 if (nArgs == 0) {
-                    pplObjColor(out, 0, SW_COLSPACE_RGB, 0, 0, 0, 0);
+                    pplObjColor(out, 0, SW_COLSPACE_RGB, 0, 0, 0, 0, 1);
                 } else if (nArgs == 1) {
                     // Colors, and palette numbers, can be converted
                     if ((args[0].objType == PPLOBJ_COL) || (args[0].objType == PPLOBJ_NUM)) {
                         unsigned char d1, d2;
                         int i1, i2;
-                        pplObjColor(out, 0, SW_COLSPACE_RGB, 0, 0, 0, 0);
+                        pplObjColor(out, 0, SW_COLSPACE_RGB, 0, 0, 0, 0, 1);
                         ppl_colorFromObj(context, &args[0], &i1, &i2, NULL, &out->exponent[8], &out->exponent[9],
-                                         &out->exponent[10], &out->exponent[11], &d1, &d2, NULL);
+                                         &out->exponent[10], &out->exponent[11], &out->exponent[12], &d1, &d2, NULL);
                         out->exponent[2] = i1;
                         out->exponent[0] = i2;
                     } else {
@@ -289,6 +289,8 @@ void ppl_fnCall(ppl_context *context, pplExpr *inExpr, const int inExprCharPos, 
                 } else if (nArgs == 1) {
                     if ((args[0].objType == PPLOBJ_MOD) || (args[0].objType == PPLOBJ_USER) ||
                         (args[0].objType == PPLOBJ_DICT)) {
+                        // A module made from a class instance keeps the copy's pointer to its class, in which the
+                        // functions of the class are looked up. Modules do not free this pointer.
                         pplObjDeepCpy(out, &args[0], 0, 0, 1);
                         out->objType = PPLOBJ_MOD;
                     } else {

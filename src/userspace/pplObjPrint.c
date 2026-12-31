@@ -156,6 +156,14 @@ void pplObjPrint(ppl_context *c, pplObj *o, const char *oname, char *out, const 
                         ppl_numericDisplay(o->exponent[11], c->numdispBuff[0], NSigFigs, (typeable == SW_DISPLAY_L)));
                 i += strlen(out + i);
             }
+            // The opacity of the color is an optional final argument, only shown if the color is not opaque
+            if (o->exponent[12] < 1) {
+                ppl_strAppendChar(out, outlen, &i, ',');
+                ppl_strAppendf(
+                        out, outlen, &i, "%s",
+                        ppl_numericDisplay(o->exponent[12], c->numdispBuff[0], NSigFigs, (typeable == SW_DISPLAY_L)));
+                i += strlen(out + i);
+            }
             ppl_strAppendf(out, outlen, &i, "%s", ")");
             break;
         }

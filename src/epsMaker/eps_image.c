@@ -52,6 +52,7 @@
 #include "epsMaker/eps_eps.h"
 #include "epsMaker/eps_image.h"
 #include "epsMaker/eps_settings.h"
+#include "epsMaker/eps_softmask.h"
 
 //! eps_image_RenderEPS - Render an image canvas item, which embeds a bitmap image, to postscript, compressing it where
 //! possible
@@ -70,7 +71,7 @@ void eps_image_RenderEPS(EPSComm *x) {
     static unsigned char transparency_buff[3];
 
     // Start with no image data
-    data.data = data.palette = data.trans = NULL;
+    data.data = data.palette = data.trans = data.alpha = data.unblended = NULL;
     data.type = 0;
     data.XDPI = data.YDPI = 180;
     data.TargetCompression = BMP_ENCODING_FLATE;
@@ -161,7 +162,7 @@ void eps_image_RenderEPS(EPSComm *x) {
 
     // If user has specified a transparent color, change transparency properties now
     if (x->current->CustomTransparency) {
-        data.trans = NULL; // Turn off any transparency which may have been present in the original image
+        data.trans = data.alpha = NULL; // Turn off any transparency which may have been present in the original image
         // In a paletted image, the transparent color is a palette entry; in an RGB image it is a color; in a greyscale
         // image, it is a grey level
         if (data.colour == BMP_COLOUR_PALETTE) {
@@ -206,11 +207,15 @@ void eps_image_RenderEPS(EPSComm *x) {
         }
     }
 
+    // Ignore any transparency if requested; the image has already been blended with its background color
+    if (x->current->NoTransparency) data.alpha = NULL;
+
 #ifdef FLATE_DISABLE
     if (data.TargetCompression == BMP_ENCODING_FLATE) data.TargetCompression = BMP_ENCODING_NULL;
 #endif
 
-    // Apply compression to image data
+    // Apply compression to image data; images with an alpha channel are compressed when they are written
+    if (data.alpha != NULL) data.TargetCompression = BMP_ENCODING_NULL;
     switch (data.TargetCompression) {
         case BMP_ENCODING_NULL:
             break; // No image compression
@@ -301,6 +306,14 @@ void eps_image_RenderEPS(EPSComm *x) {
     fprintf(x->epsbuffer, "%.2f %.2f scale\n", xscale,
             yscale); // We render image onto a unit square; use scale to make it the size we actually want
 
+    // Images are opaque, unless they have an alpha channel
+    eps_core_resetAlpha(x);
+    if (data.alpha != NULL) {
+        eps_softmask_writeImage(x, &data, x->current->smooth);
+        goto imageWritten;
+    }
+
+    // The color space, which includes the palette if there is one
     if (data.colour == BMP_COLOUR_RGB) fprintf(x->epsbuffer, "/DeviceRGB setcolorspace\n"); // RGB palette
     else if (data.colour == BMP_COLOUR_GREY) fprintf(x->epsbuffer, "/DeviceGray setcolorspace\n"); // Greyscale palette
     else if (data.colour == BMP_COLOUR_PALETTE) // Indexed palette
@@ -334,6 +347,8 @@ void eps_image_RenderEPS(EPSComm *x) {
                 " /Interpolate true\n"); // If image has smooth flag set, tell postscript interpretter to interpolate image
     fprintf(x->epsbuffer, ">> image\n");
     ppl_bmp_A85(&x->c->errcontext, x->epsbuffer, data.data, data.data_len);
+
+imageWritten:
     fprintf(x->epsbuffer, "grestore\n");
 
     // Update postscript bounding box

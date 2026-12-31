@@ -191,7 +191,7 @@ void ppl_makeDefaultVars(ppl_context *out) {
         // The colors module holds a color object for each named color; exponent[2] records the color's number
         for (int i = 0; SW_COLOR_INT[i] >= 0; i++) {
             pplObjColor(&v, 1, SW_COLSPACE_CMYK, SW_COLOR_CMYK_C[i], SW_COLOR_CMYK_M[i], SW_COLOR_CMYK_Y[i],
-                        SW_COLOR_CMYK_K[i]);
+                        SW_COLOR_CMYK_K[i], 1);
             v.exponent[2] = SW_COLOR_INT[i];
             ppl_dictAppendCpy(d2, SW_COLOR_STR[i], (void *) &v, sizeof(v));
         }
@@ -475,9 +475,9 @@ void ppl_makeDefaultVars(ppl_context *out) {
                           "\\mathrm{classOf}@<@1@>", "classOf(x) returns the class prototype of the object x");
         ppl_addSystemFunc(d, "cmp", 2, 2, 0, 0, 0, 0, (void *) &pplfunc_cmp, "cmp(a,b)", "\\mathrm{cmp}@<@1,@2@>",
                           "cmp(a,b) returns 1 if a>b, -1 if a<b and zero if a=b");
-        ppl_addSystemFunc(d, "cmyk", 4, 4, 1, 1, 1, 1, (void *) &pplfunc_cmyk, "cmyk(c,m,y,k)",
-                          "\\mathrm{cmyk}@<@1,@2,@3,@4@>",
-                          "cmyk(c,m,y,k) returns a color with specified CMYK components in the range 0-1");
+        ppl_addSystemFunc(d, "cmyk", 4, 5, 1, 1, 1, 1, (void *) &pplfunc_cmyk, "cmyk(c,m,y,k[,alpha])",
+                          "\\mathrm{cmyk}@<@0@>",
+                          "cmyk(c,m,y,k[,alpha]) returns a color with specified CMYK components in the range 0-1. The optional argument alpha is the opacity of the color, from 0 (transparent) to 1 (opaque, the default)");
         ppl_addSystemFunc(d, "conjugate", 1, 1, 1, 1, 0, 0, (void *) &pplfunc_conjugate, "conjugate(z)",
                           "\\mathrm{conjugate}@<@1@>", "conjugate(z) returns the complex conjugate of z");
         ppl_addSystemFunc(
@@ -557,18 +557,21 @@ void ppl_makeDefaultVars(ppl_context *out) {
         ppl_addSystemFunc(d, "globals", 0, 0, 1, 1, 1, 1, (void *) &pplfunc_globals, "globals()",
                           "\\mathrm{globals}@<@>",
                           "globals() returns a dictionary of all currently-defined global variables");
-        ppl_addSystemFunc(d, "gray", 1, 1, 1, 1, 1, 1, (void *) &pplfunc_gray, "gray(x)", "\\mathrm{gray}@<@1@>",
-                          "gray(x) returns a shade of gray with brightness x in the range 0-1");
-        ppl_addSystemFunc(d, "grey", 1, 1, 1, 1, 1, 1, (void *) &pplfunc_gray, "grey(x)", "\\mathrm{grey}@<@1@>",
-                          "grey(x) returns a shade of grey with brightness x in the range 0-1");
+        ppl_addSystemFunc(d, "gray", 1, 2, 1, 1, 1, 1, (void *) &pplfunc_gray, "gray(x[,alpha])",
+                          "\\mathrm{gray}@<@0@>",
+                          "gray(x[,alpha]) returns a shade of gray with brightness x in the range 0-1. The optional argument alpha is the opacity of the color, from 0 (transparent) to 1 (opaque, the default)");
+        ppl_addSystemFunc(d, "grey", 1, 2, 1, 1, 1, 1, (void *) &pplfunc_gray, "grey(x[,alpha])",
+                          "\\mathrm{grey}@<@0@>",
+                          "grey(x[,alpha]) returns a shade of grey with brightness x in the range 0-1. The optional argument alpha is the opacity of the color, from 0 (transparent) to 1 (opaque, the default)");
         ppl_addSystemFunc(d, "heaviside", 1, 1, 1, 1, 1, 0, (void *) &pplfunc_heaviside, "heaviside(x)",
                           "\\mathrm{heaviside}@<@1@>",
                           "heaviside(x) returns the Heaviside function, defined to be one for x>=0 and zero otherwise");
         ppl_addSystemFunc(
                 d, "hcf", 2, 1e9, 1, 1, 1, 1, (void *) &pplfunc_gcd, "hcf(x,...)", "\\mathrm{hcf}@<@0@>",
                 "hcf(x,...) returns the highest common factor (a.k.a. greatest common divisor) of its arguments, which should be dimensionless non-zero integers");
-        ppl_addSystemFunc(d, "hsb", 3, 3, 1, 1, 1, 1, (void *) &pplfunc_hsb, "hsb(h,s,b)", "\\mathrm{hsb}@<@1,@2,@3@>",
-                          "hsb(h,s,b) returns a color with specified hue, saturation and brightness in the range 0-1");
+        ppl_addSystemFunc(d, "hsb", 3, 4, 1, 1, 1, 1, (void *) &pplfunc_hsb, "hsb(h,s,b[,alpha])",
+                          "\\mathrm{hsb}@<@0@>",
+                          "hsb(h,s,b[,alpha]) returns a color with specified hue, saturation and brightness in the range 0-1. The optional argument alpha is the opacity of the color, from 0 (transparent) to 1 (opaque, the default)");
         ppl_addSystemFunc(d, "hyperg_0F1", 2, 2, 1, 1, 1, 1, (void *) &pplfunc_hyperg_0F1, "hyperg_0F1(c,x)",
                           "{}_0\\mathrm{F}_1@<@1,@2@>",
                           "hyperg_0F1(c,x) evaluates the hypergeometric function 0F1(c,x)");
@@ -659,8 +662,9 @@ void ppl_makeDefaultVars(ppl_context *out) {
                 "range([f],l,[s]) returns a vector of uniformly-spaced numbers between f and l, with stepsize s");
         ppl_addSystemFunc(d, "Re", 1, 1, 1, 1, 0, 0, (void *) &pplfunc_real, "Re(z)", "\\mathrm{Re}@<@1@>",
                           "Re(z) returns the magnitude of the real part of z");
-        ppl_addSystemFunc(d, "rgb", 3, 3, 1, 1, 1, 1, (void *) &pplfunc_rgb, "rgb(r,g,b)", "\\mathrm{rgb}@<@1,@2,@3@>",
-                          "rgb(r,g,b) returns a color with specified RGB components in the range 0-1");
+        ppl_addSystemFunc(d, "rgb", 3, 4, 1, 1, 1, 1, (void *) &pplfunc_rgb, "rgb(r,g,b[,alpha])",
+                          "\\mathrm{rgb}@<@0@>",
+                          "rgb(r,g,b[,alpha]) returns a color with specified RGB components in the range 0-1. The optional argument alpha is the opacity of the color, from 0 (transparent) to 1 (opaque, the default)");
         ppl_addSystemFunc(d, "romanNumeral", 1, 1, 1, 1, 1, 1, (void *) &pplfunc_romanNum, "romanNumeral(n)",
                           "\\mathrm{romanNumeral}@<@1@>",
                           "romanNumeral(n) returns the Roman numeral representing the number n");

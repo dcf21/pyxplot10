@@ -714,13 +714,17 @@ color is available by passing these commands objects of type {\tt color}.
 Several functions are available for making color objects:
 
 \begin{itemize}
-\item {\tt gray(x)} returns a shade of gray. The argument $x$ should be in the range 0--1. If $x=0$, black is returned; if $x=1$, white is returned.
-\item {\tt rgb(r,g,b)} returns a color with the specified RGB components, which should be in the range 0--1.
-\item {\tt cmyk(c,m,y,k)} returns a color with the specified CMYK components, which should be in the range 0--1.
-\item {\tt hsb(h,s,b)} returns a color with the specified coordinates in hue--saturation--brightness color space, which should be in the range 0--1.
+\item {\tt gray(x[,alpha])} returns a shade of gray. The argument $x$ should be in the range 0--1. If $x=0$, black is returned; if $x=1$, white is returned.
+\item {\tt rgb(r,g,b[,alpha])} returns a color with the specified RGB components, which should be in the range 0--1.
+\item {\tt cmyk(c,m,y,k[,alpha])} returns a color with the specified CMYK components, which should be in the range 0--1.
+\item {\tt hsb(h,s,b[,alpha])} returns a color with the specified coordinates in hue--saturation--brightness color space, which should be in the range 0--1.
 \end{itemize}
 
-\noindent In addition, color objects corresponding to all of Pyxplot's built-in
+\noindent The optional argument {\tt alpha} sets the opacity of the color, from
+zero (completely transparent) to one (opaque). If it is not given, the color is
+opaque. Section~\ref{sec:transparency} describes the use of transparent colors.
+
+In addition, color objects corresponding to all of Pyxplot's built-in
 named colors can be found in the {\tt colors} module.
 
 \begin{verbatim}
@@ -736,6 +740,12 @@ colors. When two colors are added together, they are additively mixed in RGB
 space, so that adding red and green together produces yellow. When one color is
 subtracted from another, the opposite happens, so that yellow minus green is
 red.
+
+These operations, and the methods which convert colors between RGB, CMYK and HSB
+color space, do not change the opacity of a color. When two colors with
+different opacities are added or subtracted, the result has the lower of the two
+opacities. Two colors which differ only in their opacities are not equal; the
+more opaque is the greater.
 
 \noindent The methods available on {\tt color} objects are listed in
 Section~\ref{sec:color_methods}.

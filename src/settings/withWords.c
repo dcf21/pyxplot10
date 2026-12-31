@@ -63,6 +63,7 @@ void ppl_withWordsZero(const ppl_context *context, withWords *a) {
             a->FillCol1234Space = 0;
     a->linewidth = a->pointlinewidth = a->pointsize = 1.0;
     a->color1 = a->color2 = a->color3 = a->color4 = a->fillcolor1 = a->fillcolor2 = a->fillcolor3 = a->fillcolor4 = 0.0;
+    a->colorAlpha = a->fillcolorAlpha = 1.0; // Colors are opaque by default
     a->EXPlinetype = a->EXPlinewidth = a->EXPpointlinewidth = a->EXPpointsize = a->EXPpointtype = NULL;
     a->EXPcolor = a->EXPfillcolor = NULL;
     a->USEcolor = a->USEfillcolor = a->USElinespoints = a->USElinetype = a->USElinewidth = a->USEpointlinewidth =
@@ -89,10 +90,10 @@ void ppl_withWordsFromDict(ppl_context *context, parserOutput *in, const parserL
 
     // read color names
     ppl_colorFromDict(context, in, pl, ptab, stkbase, 0, &out->color, &out->Col1234Space, &out->EXPcolor, &out->color1,
-                      &out->color2, &out->color3, &out->color4, &out->USEcolor, &out->USEcolor1234);
+                      &out->color2, &out->color3, &out->color4, &out->colorAlpha, &out->USEcolor, &out->USEcolor1234);
     ppl_colorFromDict(context, in, pl, ptab, stkbase, 1, &out->fillcolor, &out->FillCol1234Space, &out->EXPfillcolor,
-                      &out->fillcolor1, &out->fillcolor2, &out->fillcolor3, &out->fillcolor4, &out->USEfillcolor,
-                      &out->USEfillcolor1234);
+                      &out->fillcolor1, &out->fillcolor2, &out->fillcolor3, &out->fillcolor4, &out->fillcolorAlpha,
+                      &out->USEfillcolor, &out->USEfillcolor1234);
 
     // Other settings
     int pos = ptab[PARSE_INDEX_linetype];
@@ -260,7 +261,7 @@ int ppl_withWordsCmp(const ppl_context *context, const withWords *a, const withW
         if (a->Col1234Space != b->Col1234Space) return 0;
     } else if ((a->USEcolor1234) &&
                ((a->color1 != b->color1) || (a->color2 != b->color2) || (a->color3 != b->color3) ||
-                (a->color4 != b->color4) || (a->Col1234Space != b->Col1234Space)))
+                (a->color4 != b->color4) || (a->colorAlpha != b->colorAlpha) || (a->Col1234Space != b->Col1234Space)))
         return 0;
     else if ((a->USEcolor) && ((a->color != b->color))) return 0;
     // Compare fill colors given as expressions, components or named colors
@@ -270,6 +271,7 @@ int ppl_withWordsCmp(const ppl_context *context, const withWords *a, const withW
     } else if ((a->USEfillcolor1234) &&
                ((a->fillcolor1 != b->fillcolor1) || (a->fillcolor2 != b->fillcolor2) ||
                 (a->fillcolor3 != b->fillcolor3) || (a->fillcolor4 != b->fillcolor4) ||
+                (a->fillcolorAlpha != b->fillcolorAlpha) ||
                 (a->FillCol1234Space != b->FillCol1234Space)))
         return 0;
     else if ((a->USEfillcolor) && ((a->fillcolor != b->fillcolor))) return 0;
@@ -342,6 +344,7 @@ void ppl_withWordsMerge(ppl_context *context, withWords *out, const withWords *a
             out->color2 = x->color2;
             out->color3 = x->color3;
             out->color4 = x->color4;
+            out->colorAlpha = x->colorAlpha;
             out->Col1234Space = x->Col1234Space;
             out->USEcolor1234 = 1;
             out->USEcolor = 0;
@@ -373,6 +376,7 @@ void ppl_withWordsMerge(ppl_context *context, withWords *out, const withWords *a
             out->fillcolor2 = x->fillcolor2;
             out->fillcolor3 = x->fillcolor3;
             out->fillcolor4 = x->fillcolor4;
+            out->fillcolorAlpha = x->fillcolorAlpha;
             out->FillCol1234Space = x->FillCol1234Space;
             out->USEfillcolor1234 = 1;
             out->USEfillcolor = 0;
@@ -496,20 +500,24 @@ void ppl_withWordsPrint(ppl_context *context, const withWords *defn, char *out, 
     if (defn->EXPcolor != NULL) {
         ppl_strAppendf(out, outLen, &i, "color %s", defn->EXPcolor->ascii);
     } else if (defn->USEcolor1234) {
+        char alpha[SSTR_LENGTH];
+        ppl_colorAlphaPrint(context, defn->colorAlpha, alpha, sizeof(alpha));
         if (defn->Col1234Space == SW_COLSPACE_RGB)
-            ppl_strAppendf(out, outLen, &i, "color rgb(%s,%s,%s) ", ppl_numericDisplayDefault(context, defn->color1, 0),
+            ppl_strAppendf(out, outLen, &i, "color rgb(%s,%s,%s%s) ",
+                           ppl_numericDisplayDefault(context, defn->color1, 0),
                            ppl_numericDisplayDefault(context, defn->color2, 1),
-                           ppl_numericDisplayDefault(context, defn->color3, 2));
+                           ppl_numericDisplayDefault(context, defn->color3, 2), alpha);
         else if (defn->Col1234Space == SW_COLSPACE_HSB)
-            ppl_strAppendf(out, outLen, &i, "color hsb(%s,%s,%s) ", ppl_numericDisplayDefault(context, defn->color1, 0),
+            ppl_strAppendf(out, outLen, &i, "color hsb(%s,%s,%s%s) ",
+                           ppl_numericDisplayDefault(context, defn->color1, 0),
                            ppl_numericDisplayDefault(context, defn->color2, 1),
-                           ppl_numericDisplayDefault(context, defn->color3, 2));
+                           ppl_numericDisplayDefault(context, defn->color3, 2), alpha);
         else if (defn->Col1234Space == SW_COLSPACE_CMYK)
-            ppl_strAppendf(out, outLen, &i, "color cmyk(%s,%s,%s,%s) ",
+            ppl_strAppendf(out, outLen, &i, "color cmyk(%s,%s,%s,%s%s) ",
                            ppl_numericDisplayDefault(context, defn->color1, 0),
                            ppl_numericDisplayDefault(context, defn->color2, 1),
                            ppl_numericDisplayDefault(context, defn->color3, 2),
-                           ppl_numericDisplayDefault(context, defn->color4, 3));
+                           ppl_numericDisplayDefault(context, defn->color4, 3), alpha);
     } else if (defn->USEcolor) {
         ppl_strAppendf(out, outLen, &i, "color %s ",
                        *(char **) ppl_fetchSettingName(&context->errcontext, defn->color, SW_COLOR_INT,
@@ -520,22 +528,24 @@ void ppl_withWordsPrint(ppl_context *context, const withWords *defn, char *out, 
     if (defn->EXPfillcolor != NULL) {
         ppl_strAppendf(out, outLen, &i, "fillcolor %s", defn->EXPfillcolor->ascii);
     } else if (defn->USEfillcolor1234) {
+        char alpha[SSTR_LENGTH];
+        ppl_colorAlphaPrint(context, defn->fillcolorAlpha, alpha, sizeof(alpha));
         if (defn->FillCol1234Space == SW_COLSPACE_RGB)
-            ppl_strAppendf(out, outLen, &i, "fillcolor rgb(%s,%s,%s) ",
+            ppl_strAppendf(out, outLen, &i, "fillcolor rgb(%s,%s,%s%s) ",
                            ppl_numericDisplayDefault(context, defn->fillcolor1, 0),
                            ppl_numericDisplayDefault(context, defn->fillcolor2, 1),
-                           ppl_numericDisplayDefault(context, defn->fillcolor3, 2));
+                           ppl_numericDisplayDefault(context, defn->fillcolor3, 2), alpha);
         else if (defn->FillCol1234Space == SW_COLSPACE_HSB)
-            ppl_strAppendf(out, outLen, &i, "fillcolor hsb(%s,%s,%s) ",
+            ppl_strAppendf(out, outLen, &i, "fillcolor hsb(%s,%s,%s%s) ",
                            ppl_numericDisplayDefault(context, defn->fillcolor1, 0),
                            ppl_numericDisplayDefault(context, defn->fillcolor2, 1),
-                           ppl_numericDisplayDefault(context, defn->fillcolor3, 2));
+                           ppl_numericDisplayDefault(context, defn->fillcolor3, 2), alpha);
         else if (defn->FillCol1234Space == SW_COLSPACE_CMYK)
-            ppl_strAppendf(out, outLen, &i, "fillcolor cmyk(%s,%s,%s,%s) ",
+            ppl_strAppendf(out, outLen, &i, "fillcolor cmyk(%s,%s,%s,%s%s) ",
                            ppl_numericDisplayDefault(context, defn->fillcolor1, 0),
                            ppl_numericDisplayDefault(context, defn->fillcolor2, 1),
                            ppl_numericDisplayDefault(context, defn->fillcolor3, 2),
-                           ppl_numericDisplayDefault(context, defn->fillcolor4, 3));
+                           ppl_numericDisplayDefault(context, defn->fillcolor4, 3), alpha);
     } else if (defn->USEfillcolor) {
         ppl_strAppendf(out, outLen, &i, "fillcolor %s ",
                        *(char **) ppl_fetchSettingName(&context->errcontext, defn->fillcolor, SW_COLOR_INT,

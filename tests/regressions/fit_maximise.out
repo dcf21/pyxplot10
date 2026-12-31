@@ -1,0 +1,33 @@
+
+# Best fit parameters were:
+# -------------------------
+
+a = 3
+b = 2
+
+# Hessian matrix of log-probability distribution:
+# -----------------------------------------------
+
+hessian = [ [-13534,-2020] , [-2020,-404] ]
+
+# Covariance matrix of probability distribution:
+# ----------------------------------------------
+
+covariance = [ [2.9121e-04,-0.001456] , [-0.001456,0.009755] ]
+
+# Correlation matrix of probability distribution:
+# ----------------------------------------------
+
+correlation = [ [1,-0.8639] , [-0.8639,1] ]
+
+# Uncertainties in best-fit parameters are:
+# -----------------------------------------
+
+               sigma_a = 0.01706
+               sigma_b = 0.09877
+
+# Summary:
+# --------
+
+               a = (3 +/- 0.01706) 
+               b = (2 +/- 0.09877) 

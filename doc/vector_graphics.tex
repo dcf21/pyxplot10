@@ -69,7 +69,7 @@ Where these commands take colors as inputs, as elsewhere in Pyxplot, the color m
 \begin{itemize}
 \item As a number, referred to a color from a present palette; see Section~\ref{sec:palette}.
 \item As a recognised named color, e.g.\ {\tt red}; see Section~\ref{sec:color_names} for a list of these.
-\item As an object of type color, for example, {\tt rgb(0,1,0)}, {\tt hsb(0.5,0.5,0.5)}, {\tt gray(0.2)}, {\tt colors.green + colors.red}, {\tt colors.yellow - colors.green}.
+\item As an object of type color, for example, {\tt rgb(0,1,0)}, {\tt hsb(0.5,0.5,0.5)}, {\tt gray(0.2)}, {\tt colors.green + colors.red}, {\tt colors.yellow - colors.green}. These may be partially transparent, for example {\tt rgb(0,1,0,0.5)}; see Section~\ref{sec:transparency}.
 \end{itemize}
 
 \section{Multiplot mode}
@@ -432,12 +432,22 @@ specified, using the analogous \indkeyt{height} keyword.  An optional angle can
 also be specified using the \indkeyt{rotate} keyword; this causes the included
 image to be rotated counter-clockwise by a specified angle, measured in
 degrees.  The keyword {\tt smooth} may optionally be supplied to cause the
-pixels of the image to be interpolated\footnote{Many commonly-used PostScript
-display engines, including Ghostscript, do not support this functionality.}.
+pixels of the image to be interpolated\footnote{Some software
+which displays PostScript files ignores this setting, though Ghostscript supports
+it.}.
 
-Images which include transparency are supported. The optional keyword {\tt
-notransparent} may be supplied to the \indcmdt{image} to cause transparent
-regions to be filled with the image's default background color. Alternatively,
+Images which include transparency are supported. If a png image has an alpha
+channel, or a palette which includes transparent colors, then other objects on the
+canvas can be seen through its transparent and partially transparent regions. As
+described in Section~\ref{sec:transparent_output}, PostScript has no support for
+partial transparency, and so in most software which displays Pyxplot's {\tt eps}
+and {\tt postscript} output, regions which are completely transparent remain so,
+but regions which are partially transparent appear blended with the image's
+default background color, which is white unless the image specifies another.
+
+The optional keyword {\tt notransparent} may be supplied to the \indcmdt{image}
+to cause transparent regions to be filled with the image's default background
+color. Alternatively,
 an RGB color may be specified in the form {\tt rgb<r>:<g>:<b>} after the
 keyword {\tt transparent} to cause that particular color to become
 transparent; the three components of the RGB color should be in the range~0

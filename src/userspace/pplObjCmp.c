@@ -379,7 +379,7 @@ int pplObjCmp(ppl_context *c, const pplObj *a, const pplObj *b, int *status, int
     else if (t1o == 5) // 5 - colors
     {
         double h1, s1, b1, h2, s2, b2;
-        // Colors are compared by hue, then brightness, then saturation, so convert both to HSB
+        // Colors are compared by hue, then brightness, then saturation, then opacity, so convert both to HSB
         pplcol_toHSB(a, &h1, &s1, &b1);
         // The second color, likewise
         pplcol_toHSB(b, &h2, &s2, &b2);
@@ -392,6 +392,8 @@ int pplObjCmp(ppl_context *c, const pplObj *a, const pplObj *b, int *status, int
         if (b1 > b2) return 1;
         if (s1 < s2) return -1;
         if (s1 > s2) return 1;
+        if (a->exponent[12] < b->exponent[12]) return -1;
+        if (a->exponent[12] > b->exponent[12]) return 1;
         return 0;
     } else if (t1o == 6) // 6 - vector
     {

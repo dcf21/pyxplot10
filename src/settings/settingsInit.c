@@ -90,6 +90,7 @@ void pplset_makedefault(ppl_context *context) {
         s->palette2_default[i] = SW_COLOR_CMYK_M[j];
         s->palette3_default[i] = SW_COLOR_CMYK_Y[j];
         s->palette4_default[i] = SW_COLOR_CMYK_K[j];
+        s->paletteA_default[i] = 1.0;
     }
     s->palette_default[i] = -1;
 
@@ -153,6 +154,7 @@ void pplset_makedefault(ppl_context *context) {
     s->graph_default.AxesColor1 = 0.0;
     s->graph_default.AxesColor2 = 0.0;
     s->graph_default.AxesColor3 = 0.0;
+    s->graph_default.AxesColorAlpha = 1.0;
     s->graph_default.AxesColor4 = 0.0;
     s->graph_default.AxisUnitStyle = SW_AXISUNITSTY_RATIO;
     s->graph_default.bar = 1.0;
@@ -208,12 +210,14 @@ void pplset_makedefault(ppl_context *context) {
     s->graph_default.GridMajColor1 = 0;
     s->graph_default.GridMajColor2 = 0;
     s->graph_default.GridMajColor3 = 0;
+    s->graph_default.GridMajColorAlpha = 1.0;
     s->graph_default.GridMajColor4 = 0;
     s->graph_default.GridMinColor = COLOR_GREY85;
     s->graph_default.GridMinCol1234Space = SW_COLSPACE_RGB;
     s->graph_default.GridMinColor1 = 0;
     s->graph_default.GridMinColor2 = 0;
     s->graph_default.GridMinColor3 = 0;
+    s->graph_default.GridMinColorAlpha = 1.0;
     s->graph_default.GridMinColor4 = 0;
     s->graph_default.key = SW_ONOFF_ON;
     s->graph_default.KeyColumns = 0;
@@ -253,6 +257,7 @@ void pplset_makedefault(ppl_context *context) {
     s->graph_default.TextColor1 = 0;
     s->graph_default.TextColor2 = 0;
     s->graph_default.TextColor3 = 0;
+    s->graph_default.TextColorAlpha = 1.0;
     s->graph_default.TextColor4 = 0;
     s->graph_default.TextHAlign = SW_HALIGN_LEFT;
     s->graph_default.TextVAlign = SW_VALIGN_BOT;
@@ -524,6 +529,7 @@ void pplset_makedefault(ppl_context *context) {
         s->palette2_current[i] = s->palette2_default[i];
         s->palette3_current[i] = s->palette3_default[i];
         s->palette4_current[i] = s->palette4_default[i];
+        s->paletteA_current[i] = s->paletteA_default[i];
     }
     return;
 }

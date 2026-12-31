@@ -1,0 +1,38 @@
+In ascending order
+3 1 9
+6 2 36
+2 3 4
+5 4 25
+1 5 1
+4 6 16
+In descending order, with a selection
+6 36
+5 25
+4 16
+3 9
+2 4
+Values with physical units
+30.00 mm 1
+60.00 mm 2
+20.00 mm 3
+50.00 mm 4
+10.00 mm 5
+40.00 mm 6
+Vectors
+3 10
+1 20
+2 30
+1 20
+2 30
+3 10
+3 10
+1 20
+2 30
+Functions
+6 0.167
+5 0.200
+4 0.250
+3 0.333
+2 0.500
+1 1.000
+A table without any rows

@@ -971,11 +971,20 @@ the image file (if any). If both are specified, then the aspect ratio of the
 image is changed.
 
 The keyword {\tt smooth} may optionally be supplied to cause the pixels of
-images to be interpolated\footnote{Many commonly-used PostScript display
-engines, including Ghostscript, do not support this functionality.}.  Images
-which include transparency are supported. The optional keyword {\tt
-notransparent} may be supplied to cause transparent regions to be filled with
-the image's default background color. Alternatively, an RGB color may be
+images to be interpolated\footnote{Some software
+which displays PostScript files ignores this setting, though Ghostscript supports
+it.}.
+
+Images which include transparency are supported. If a png image has an alpha
+channel, or a palette which includes transparent colors, then other objects on the
+canvas can be seen through its transparent and partially transparent regions. As
+described in Section~\ref{sec:transparent_output}, PostScript has no support for
+partial transparency, and so in most software which displays Pyxplot's {\tt eps}
+and {\tt postscript} output, regions which are completely transparent remain so,
+but regions which are partially transparent appear blended with the image's
+default background color, which is white unless the image specifies another.
+The optional keyword {\tt notransparent} may be supplied to cause transparent
+regions to be filled with the image's default background color. Alternatively, an RGB color may be
 specified in the form {\tt rgb<r>:<g>:<b>} after the keyword {\tt transparent}
 to cause that particular color to become transparent; the three components of
 the RGB color should be in the range~0 to~255.
@@ -2123,7 +2132,9 @@ set colormap rgb(c1,c1,c1)
 \end{verbatim}
 
 If a mask expression is supplied, then any areas in a color map where this
-expression evaluates to false (or zero) are made transparent.
+expression evaluates to false (or zero) are made completely transparent. The color
+expression may also yield colors which are partially transparent, for example {\tt
+rgb(1,0,0,c1)}; see Section~\ref{sec:transparency}.
 
 
 \subsection{contours}\indcmd{set contours}
@@ -2144,6 +2155,10 @@ of ordinate values may be specified as a ()-bracketed comma-separated list.
 If the option {\tt label} is specified, then each contour is labelled with the
 ordinate value that it follows. If the option {\tt nolabel} is specified, then
 the contours are not labelled.
+
+If the color used to draw a contour map is given as an expression, for example
+{\tt with contourmap color rgb(c1,0,1-c1)}, then it may use the variable {\tt
+c1}, which is set to the ordinate value that each contour follows.
 
 
 \subsection{c$<$n$>$range}\indcmd{set crange}
@@ -3183,7 +3198,7 @@ functions using lines with the first defined line style.
 set terminal ( X11_singleWindow | X11_multiWindow | X11_persist |
                bmp | eps | gif | jpeg | pdf | png | postscript |
                svg | tiff )
-             ( color | color | monochrome )
+             ( color | colour | monochrome )
              ( dpi <value> )
              ( portrait | landscape )
              ( invert | noinvert )
@@ -3220,7 +3235,7 @@ terminals (i.e.\ {\tt bmp}, {\tt gif}, {\tt jpeg}, {\tt png} and {\tt tiff}) to 
 antialiased; this is the default behaviour.
 
 
-\subsubsection{bmp}\index{set terminal command!bmp modifier@{\tt gif} modifier}
+\subsubsection{bmp}\index{set terminal command!bmp modifier@{\tt bmp} modifier}
 
 The {\tt bmp} terminal renders output as Windows bitmap images. The filename to
 which output is to be sent should be set using the {\tt set output} command;
@@ -3235,15 +3250,15 @@ The {\tt color} terminal option causes plots to be produced in color; this is
 the default behaviour.
 
 
-\subsubsection{color}\index{set terminal command!color modifier@{\tt color} modifier}
+\subsubsection{colour}\index{set terminal command!colour modifier@{\tt colour} modifier}
 
-The {\tt color} terminal option is the US-English equivalent of {\tt color}.
+The {\tt colour} terminal option is the British-English equivalent of {\tt color}.
 
 
 \subsubsection{dpi}\index{set terminal command!dpi modifier@{\tt dpi} modifier}
 
 When Pyxplot is set to produce bitmap graphics output, using the {\tt bmp},
-{\tt gif}, {\tt jpg} or {\tt png} terminals, the setting {\tt dpi} changes the
+{\tt gif}, {\tt jpeg}, {\tt png} or {\tt tiff} terminals, the setting {\tt dpi} changes the
 number of dots per inch with which these graphical images are produced. That is
 to say, it changes the image resolution of the output images. For example,
 
@@ -3268,7 +3283,9 @@ allows for the production of immediately-printable output.
 Sends output to Encapsulated PostScript ({\tt eps}) files.  The filename to
 which output should be sent can be set using the {\tt set output} command; the
 default is {\tt pyxplot.eps}.  This terminal produces images suitable for
-including in, for example, \latexdcf\ documents.
+including in, for example, \latexdcf\ documents. Objects drawn in transparent
+colors appear opaque in most software which displays {\tt eps} files; see
+Section~\ref{sec:transparent_output}.
 
 
 \subsubsection{gif}\index{set terminal command!gif modifier@{\tt gif} modifier}
@@ -3329,16 +3346,19 @@ within the margins of the currently-selected papersize. This is the opposite of
 
 \subsubsection{noinvert}\index{set terminal command!noinvert modifier@{\tt noinvert} modifier}
 
-The {\tt noinvert} terminal option causes the bitmap terminals (i.e.\ {\tt
-gif}, {\tt jpeg}, {\tt png}) to produce normal output without inverted colors.
-This is the opposite of the {\tt inverse} option.
+The {\tt noinvert} terminal option causes the bitmap terminals (i.e.\ {\tt bmp},
+{\tt gif}, {\tt jpeg}, {\tt png} and {\tt tiff}) to produce normal output without
+inverted colors. This is the opposite of the {\tt invert} option.
 
 
 \subsubsection{pdf}\index{set terminal command!pdf modifier@{\tt pdf}
 modifier}
 
 The {\tt pdf} terminal renders output in Adobe's Portable Document Format
-(PDF).
+(PDF). The filename to which output should be sent can be set using the {\tt set
+output} command; the default is {\tt pyxplot.pdf}. This is the only vector graphics
+format in which objects can be drawn in transparent colors; see
+Section~\ref{sec:transparent_output}.
 
 
 \subsubsection{png}\index{set terminal command!png modifier@{\tt png} modifier}
@@ -3364,7 +3384,9 @@ to which output should be sent can be set using the {\tt set output} command;
 the default is {\tt pyxplot.ps}.  This terminal produces non-encapsulated
 PostScript suitable for sending directly to a printer; it should not be used
 for producing images to be embedded in documents, for which the {\tt eps}
-terminal should be used.
+terminal should be used. Objects drawn in transparent colors appear opaque in most
+software which displays PostScript files; see
+Section~\ref{sec:transparent_output}.
 
 
 \subsubsection{solid}\index{set terminal command!solid modifier@{\tt solid} modifier}
@@ -3376,7 +3398,8 @@ output with a non-transparent background, the converse of {\tt transparent}.
 \subsubsection{transparent}\index{set terminal command!transparent modifier@{\tt transparent} modifier}
 
 The {\tt transparent} terminal option causes the {\tt gif} and {\tt png}
-terminals to produce output with a transparent background.
+terminals to produce output with a transparent background. It is not needed in
+order to draw objects in transparent colors; see Section~\ref{sec:transparency}.
 
 
 \subsubsection{X11\_multiWindow}\index{set terminal command!X11\_multiWindow modifier@{\tt X11\_multiWindow} modifier}
@@ -3653,6 +3676,11 @@ of the application to be used, as in the example
 \begin{verbatim}
 set viewer gv --grayscale
 \end{verbatim}
+
+\noindent If objects are drawn in transparent colors, viewers other than
+\ghostview\ are given a {\tt pdf} file rather than a PostScript file, and so need
+to be able to display both. See Section~\ref{sec:transparent_output} for more
+details.
 
 
 \subsection{vrange}\indcmd{set vrange}

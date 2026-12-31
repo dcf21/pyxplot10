@@ -187,7 +187,7 @@ int ppldata_DataTable_AddRow(dataTable *i) {
         return 0;
     }
     i->current->next = ppldata_NewDataBlock(i->Ncolumns_real, i->Ncolumns_obj, i->memContext, -1);
-    if (i->current == NULL) return 1;
+    if (i->current->next == NULL) return 1;
     i->current->blockPosition = i->current->blockLength;
     i->current->next->prev = i->current;
     i->current = i->current->next;
@@ -209,7 +209,7 @@ int ppldata_RawDataTable_AddRow(rawDataTable *i) {
         return 0;
     }
     i->current->next = ppldata_NewRawDataBlock(i->memContext);
-    if (i->current == NULL) return 1;
+    if (i->current->next == NULL) return 1;
     i->current->blockPosition = i->current->blockLength;
     i->current->next->prev = i->current;
     i->current = i->current->next;
@@ -878,7 +878,7 @@ static int ppldata_sort_sortCol;
 static int ppldata_sort_cmp(const void *xv, const void *yv) {
     const ppldata_sorter *x = (ppldata_sorter *) xv;
     const ppldata_sorter *y = (ppldata_sorter *) yv;
-    return pplObjCmpQuiet((void *) &x->data_obj[ppldata_sort_sortCol], (void *) &y->data_obj[ppldata_sort_sortCol]);
+    return pplObjCmp(NULL, &x->data_obj[ppldata_sort_sortCol], &y->data_obj[ppldata_sort_sortCol], NULL, NULL, NULL, 0);
 }
 
 //! ppldata_sort - Sort the rows of a data table by the values in one of its columns. Each block of data is sorted
@@ -897,11 +897,13 @@ dataTable *ppldata_sort(const ppl_context *c, const dataTable *in, const int sor
     // There is nothing to sort without data
     if (in == NULL) return NULL;
 
-    // The numbers of columns, and of rows
-    const int Nc = in->Ncolumns_obj;
-    const int Nd = in->Ncolumns_real;
-    const int Nr = in->Nrows;
-    ppldata_sorter *sorter = (ppldata_sorter *) malloc(Nr * sizeof(ppldata_sorter));
+    // The numbers of columns which contain real numbers, and which contain objects, and the number of rows. The sort
+    // column contains objects.
+    const int Nreal = in->Ncolumns_real;
+    const int Nobj = in->Ncolumns_obj;
+    const long Nr = in->Nrows;
+    // One extra element is allocated, so that there is something to allocate if the table has no rows
+    ppldata_sorter *sorter = (ppldata_sorter *) malloc((Nr + 1) * sizeof(ppldata_sorter));
     if (sorter == NULL) return NULL;
 
     // Transfer data from DataTable into a DataTable_sorter array which is in a format qsort() can sort
@@ -911,11 +913,11 @@ dataTable *ppldata_sort(const ppl_context *c, const dataTable *in, const int sor
     while (blk != NULL) {
         // Each row of the block
         for (long ji = 0; ji < blk->blockPosition; ji++, jo++) {
-            sorter[jo].data_real = &(blk->data_real[Nd * ji]);
-            sorter[jo].data_obj = &(blk->data_obj[Nc * ji]);
+            sorter[jo].data_real = &(blk->data_real[Nreal * ji]);
+            sorter[jo].data_obj = &(blk->data_obj[Nobj * ji]);
             sorter[jo].text = blk->text[ji];
-            sorter[jo].fileLine_real = &(blk->fileLine_real[Nc * ji]);
-            sorter[jo].fileLine_obj = &(blk->fileLine_obj[Nc * ji]);
+            sorter[jo].fileLine_real = &(blk->fileLine_real[Nreal * ji]);
+            sorter[jo].fileLine_obj = &(blk->fileLine_obj[Nobj * ji]);
             if (ignoreContinuity) sorter[jo].split = 0;
             else sorter[jo].split = blk->split[ji];
         }
@@ -923,7 +925,7 @@ dataTable *ppldata_sort(const ppl_context *c, const dataTable *in, const int sor
     }
 
     // Sort the DataTable_sorter array
-    ppldata_sort_sortCol = sortCol - in->Ncolumns_real;
+    ppldata_sort_sortCol = sortCol - Nreal;
     for (i = 0, io = 0; io <= jo; io++)
         // Sort each run of rows between breaks separately, unless the data are continuous
         if ((io == jo) || sorter[io].split) {
@@ -934,24 +936,24 @@ dataTable *ppldata_sort(const ppl_context *c, const dataTable *in, const int sor
         }
 
     // Copy sorted data into a new dataTable, removing the sort column
-    dataTable *output = ppldata_NewDataTable(Nc, Nd - 1, in->memContext, Nr);
+    dataTable *output = ppldata_NewDataTable(Nreal, Nobj - 1, in->memContext, Nr);
     // Copy the rows into a new table, in sorted order, without the sort column
     if (output != NULL) {
-        const int sc = sortCol - in->Ncolumns_real;
+        const int sc = sortCol - Nreal;
         int i, io;
-        for (i = 0, io = 0; i < Nc; i++) output->firstEntries[io++] = in->firstEntries[i];
+        for (i = 0, io = 0; i < Nreal; i++) output->firstEntries[io++] = in->firstEntries[i];
         for (long jo = 0; jo < Nr; jo++)
-            for (i = 0, io = 0; i < Nc; i++) output->first->data_real[(io++) + Nc * jo] = sorter[jo].data_real[i];
+            for (i = 0, io = 0; i < Nreal; i++) output->first->data_real[(io++) + Nreal * jo] = sorter[jo].data_real[i];
         for (long jo = 0; jo < Nr; jo++)
-            for (i = 0, io = 0; i < Nd; i++)
-                if (i != sc) output->first->data_obj[(io++) + (Nd - 1) * jo] = sorter[jo].data_obj[i];
+            for (i = 0, io = 0; i < Nobj; i++)
+                if (i != sc) output->first->data_obj[(io++) + (Nobj - 1) * jo] = sorter[jo].data_obj[i];
         for (long jo = 0; jo < Nr; jo++) output->first->text[jo] = sorter[jo].text;
         for (long jo = 0; jo < Nr; jo++)
-            for (i = 0, io = 0; i < Nc; i++)
-                output->first->fileLine_real[(io++) + Nc * jo] = sorter[jo].fileLine_real[i];
+            for (i = 0, io = 0; i < Nreal; i++)
+                output->first->fileLine_real[(io++) + Nreal * jo] = sorter[jo].fileLine_real[i];
         for (long jo = 0; jo < Nr; jo++)
-            for (i = 0, io = 0; i < Nd; i++)
-                if (i != sc) output->first->fileLine_obj[(io++) + (Nd - 1) * jo] = sorter[jo].fileLine_obj[i];
+            for (i = 0, io = 0; i < Nobj; i++)
+                if (i != sc) output->first->fileLine_obj[(io++) + (Nobj - 1) * jo] = sorter[jo].fileLine_obj[i];
         for (long jo = 0; jo < Nr; jo++) output->first->split[jo] = sorter[jo].split;
         output->Nrows = Nr;
         output->first->blockPosition = Nr;
@@ -2211,7 +2213,8 @@ void ppldata_fromCmd(ppl_context *c, dataTable **out, const parserLine *pl, cons
     char msg[PPL_MSG_LENGTH];
     const pplObj *stk = in->stk;
     const pplObj *stko = stk + stkbase;
-    pplExpr *usingExprs[USING_ITEMS_MAX], *selectExpr = NULL, *labelExpr = NULL, *sortBy = NULL;
+    pplExpr *usingExprs[USING_ITEMS_MAX + 1]; // One extra item, for the expression to sort by
+    pplExpr *selectExpr = NULL, *labelExpr = NULL, *sortBy = NULL;
     long everyList[6] = {1, 1, -1, -1, -1, -1};
     int Nusing = 0, autoUsingList = 0, continuity = DATAFILE_CONTINUOUS, usingRowCol = DATAFILE_COL, indexNo = -1;
     int parametric = 0, sampleGrid = 0, spacingSet = 0, rasterXlen = 0, rasterYlen = 0;
@@ -2765,7 +2768,7 @@ void ppldata_fromCmd(ppl_context *c, dataTable **out, const parserLine *pl, cons
                                  autoUsingList, Ncols, NusingObjs, labelExpr, selectExpr, sortBy, usingRowCol,
                                  everyList, continuity, persistent, status, errtext, errCount, iterDepth);
                 ppl_stackClean(c, stkLevelOld); // Discard anything left on the stack
-            } else if ((!c->errStat.status) && (first->objType == PPLOBJ_VEC) && (rasterY != NULL)) {
+            } else if ((!c->errStat.status) && (first->objType == PPLOBJ_VEC)) {
                 const int stkLevelOld = c->stackPtr;
                 const gsl_vector *v = ((pplVector *) first->auxil)->v;
                 const int l = v->size;
@@ -2795,14 +2798,14 @@ void ppldata_fromCmd(ppl_context *c, dataTable **out, const parserLine *pl, cons
                         *status = 1;
                         ppl_snprintfTrunc(
                                 errtext, PPL_MSG_LENGTH,
-                                "Vector data supplied to other columns, but columns %d evaluated to an object of type <%s>.",
+                                "Vector data supplied to other columns, but column %d evaluated to an object of type <%s>.",
                                 i + 1, pplObjTypeNames[obj->objType]);
                         for (j = 0; j < i; j++) ppl_garbageObject(vecs + j);
                         ppl_stackClean(c, stkLevelOld); // Discard anything left on the stack before giving up
                         if (DEBUG) ppl_log(&c->errcontext, errtext);
                         return;
                     }
-                    const int l2 = ((pplVector *) first->auxil)->v->size;
+                    const int l2 = ((pplVector *) obj->auxil)->v->size;
                     // All the vectors must have the same length
                     if (l != l2) {
                         *status = 1;

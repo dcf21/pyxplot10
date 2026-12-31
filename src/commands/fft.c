@@ -227,7 +227,7 @@ static void fftwindow_bartletthann(pplObj *x, const int Ndim, int *Npos, int *Ns
     double y = 1.0;
     // The window is the product of the window function in each dimension
     for (int i = 0; i < Ndim; i++) {
-        y *= 0.62 - 0.48 * (((double) Npos[i]) / ((double) (Nstep[i] - 1)) - 0.5) -
+        y *= 0.62 - 0.48 * fabs(((double) Npos[i]) / ((double) (Nstep[i] - 1)) - 0.5) -
                 0.38 * cos(2 * M_PI * ((double) Npos[i]) / ((double) (Nstep[i] - 1)));
     }
     x->real *= y;

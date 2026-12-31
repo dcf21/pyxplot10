@@ -590,7 +590,9 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
                 if (ldptr != NULL) goto variableName; // function redefined locally
                 ldptr = ppl_dictLookup(c->namespaces[1], fname);
                 if (ldptr != NULL) goto variableName; // function redefined globally
-                const pplFunc *fnobj = (pplFunc *) ((pplObj *) dptr->data)->auxil;
+                const pplObj *obj = (pplObj *) dptr->data;
+                if (obj->objType != PPLOBJ_FUNC) goto variableName; // not a function, e.g. the module <random>
+                const pplFunc *fnobj = (pplFunc *) obj->auxil;
                 if (fnobj == NULL) goto variableName;
                 const char *latex = fnobj->LaTeX;
                 if (latex == NULL) goto variableName; // no latex model supplied
@@ -688,7 +690,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
                 texSetMode(out, outlen, &k, mathMode, textRm, 1, 1);
                 snprintf(out + k, outlen - k, " not ");
                 { i += 3; };
-            }
+            } else i++;
             k += strlen(out + k);
             while ((in[i] >= '\0') && ((unsigned char) in[i] <= ' ') && (tokenBuff[i].state == o)) {
                 { i += 1; };
@@ -781,6 +783,13 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
                 snprintf(out + k, outlen - k, ",");
                 { i += 1; };
             }
+            // The colon in a slice, e.g. x[1:3]
+            else if (markupMatch(in + i, ":")) {
+                snprintf(out + k, outlen - k, ":");
+                { i += 1; };
+            }
+            // Never leave the position unchanged, as this would cause an endless loop
+            else i++;
             k += strlen(out + k);
             while ((in[i] >= '\0') && ((unsigned char) in[i] <= ' ') && (tokenBuff[i].state == o)) {
                 { i += 1; };
@@ -794,7 +803,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
             } else if (markupMatch(in + i, ":")) {
                 snprintf(out + k, outlen - k, ":");
                 { i += 1; };
-            }
+            } else i++;
             k += strlen(out + k);
             while ((in[i] >= '\0') && ((unsigned char) in[i] <= ' ') && (tokenBuff[i].state == o)) {
                 { i += 1; };
@@ -803,6 +812,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
         {
             if (in[i] == '[') snprintf(out + k, outlen - k, "\\left[");
             if (in[i] == ']') snprintf(out + k, outlen - k, "\\right]");
+            if (in[i] == ':') snprintf(out + k, outlen - k, ":"); // The colon in a slice without a lower limit, x[:3]
             k += strlen(out + k);
             i++;
             while ((in[i] >= '\0') && ((unsigned char) in[i] <= ' ') && (tokenBuff[i].state == o)) {
@@ -872,7 +882,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
             } else if (markupMatch(in + i, "**=")) {
                 snprintf(out + k, outlen - k, "\\,*\\kern-1.5pt *\\kern-1.5pt=");
                 { i += 3; };
-            }
+            } else i++;
             k += strlen(out + k);
             while ((in[i] >= '\0') && ((unsigned char) in[i] <= ' ') && (tokenBuff[i].state == o)) {
                 { i += 1; };

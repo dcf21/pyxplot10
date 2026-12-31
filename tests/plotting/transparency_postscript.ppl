@@ -1,0 +1,19 @@
+# test: status=0
+# PostScript output which uses transparency must give a warning, and may be placed on another canvas
+set multiplot
+set term eps
+set output "inner.eps"
+box from 0,0 to 1,1 with color null fillcolor rgb(1,0,0,0.5)
+clear
+
+set term bmp dpi 254 noantialias
+set output "outer.bmp"
+set nodisplay
+box from 0,0 to 2,1 with color null fillcolor rgb(0,0,1)
+eps "inner.eps" at 0,0 width 1 height 1
+set display
+refresh
+interpolate 2d bmp_r r() "outer.bmp"
+interpolate 2d bmp_b b() "outer.bmp"
+assert (abs(r(50,50) - 0.5) < 0.01) and (abs(b(50,50) - 0.5) < 0.01) "Transparency was lost when an eps file was included"
+assert (r(150,50) < 0.01) and (b(150,50) > 0.99) "Canvas around the eps file was wrong"

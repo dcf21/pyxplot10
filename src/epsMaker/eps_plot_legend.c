@@ -648,6 +648,7 @@ void GraphLegend_Render(EPSComm *x, const double width, const double height, con
                 ww.color2 = x->current->settings.TextColor2;
                 ww.color3 = x->current->settings.TextColor3;
                 ww.color4 = x->current->settings.TextColor4;
+                ww.colorAlpha = x->current->settings.TextColorAlpha;
                 ww.USEcolor1234 = 1;
             }
             eps_core_SetColor(x, &ww, 1);

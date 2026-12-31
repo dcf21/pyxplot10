@@ -26,6 +26,7 @@
 
 void eps_core_clear(EPSComm *x);
 int eps_core_isVisible(const EPSComm *x);
+void eps_core_resetAlpha(const EPSComm *x);
 void eps_core_WritePSColor(EPSComm *x);
 void eps_core_SetColor(EPSComm *x, withWords *ww, unsigned char WritePS);
 void eps_core_SetFillColor(EPSComm *x, withWords *ww);

@@ -820,7 +820,8 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                                             *(double *) ppl_fetchSettingName(&c->errcontext, id, SW_COLOR_INT,
                                                                              (void *) SW_COLOR_CMYK_Y, sizeof(double)),
                                             *(double *) ppl_fetchSettingName(&c->errcontext, id, SW_COLOR_INT,
-                                                                             (void *) SW_COLOR_CMYK_K, sizeof(double)));
+                                                                             (void *) SW_COLOR_CMYK_K, sizeof(double)),
+                                            1);
                                 val.exponent[2] = id;
                                 ppl_parserAtomAdd(s->pl[blockDepth], s->pl[blockDepth]->stackOffset + node->outStackPos,
                                                   *linepos, "", NULL, &val);

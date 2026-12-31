@@ -39,6 +39,11 @@
 
 typedef struct bitmap_data {
     unsigned char *data, *palette, *trans;
+    // Images with an alpha channel have two additional arrays; otherwise, these are NULL. In such images, <data> holds
+    // the image blended with its background color, for use where partial transparency is not possible.
+    unsigned char *alpha; // The opacity of each pixel, one byte per pixel; 0=transparent; 255=opaque
+    unsigned char *unblended; // The colors of the pixels before blending, with one byte per color component
+    int unblendedColour; // Whether <unblended> is BMP_COLOUR_GREY or BMP_COLOUR_RGB
     unsigned long data_len;
     int pal_len, width, height, depth, type, colour, TargetCompression, flags;
     double XDPI, YDPI;

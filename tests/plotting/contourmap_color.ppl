@@ -1,0 +1,10 @@
+# The color of each contour may depend on the value c1 which it follows
+set term eps
+set output "contours.eps"
+set samples grid 20x20
+set contours (0.25,0.5,0.75)
+plot [0:1][0:1] x with contourmap color rgb(c1,0,0)
+ps = open("contours.eps").read()
+foreach c in ["0.250", "0.500", "0.750"] {
+ assert ps.find("%s 0.000 0.000 setrgbcolor" % (c)) >= 0 "No contour was drawn in rgb(%s,0,0)" % (c)
+}

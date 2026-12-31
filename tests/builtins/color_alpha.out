@@ -1,0 +1,22 @@
+rgb(1,0,0,0.5) hsb(0.5,1,1,0.25) cmyk(0,1,0,0,0.5) rgb(0.5,0.5,0.5,0.5) rgb(0.5,0.5,0.5,0.25)
+rgb(1,0,0) rgb(1,0,0) cmyk(0,1,0,0) rgb(0.5,0.5,0.5)
+rgb(1,0,0) rgb(1,0,0,0)
+rgb(0.5,0,0,0.5) rgb(0.5,0,0,0.5) rgb(1,1,0,0.2)
+cmyk(0,1,1,0,0.5) hsb(0,1,1,0.5) rgb(1,0,1,0.5)
+set textColor        rgb(0,0,1,0.5)           # Selects the color of text labels.
+
+set axesColor        hsb(0,1,1,0.5)           # The color used to draw graph axes.
+
+set gridMajColor     cmyk(1,0,0,0,0.5)        # The color of the major gridlines on graphs.
+
+set gridMinColor     rgb(0.5,0.5,0.5,0.5)     # The color of the minor gridlines on graphs.
+
+set palette          rgb(1,0,0,0.5), blue     # The sequence of colors used to plot datasets on color graphs.
+
+set data style                                # Default plot options for plotting datafiles.
+set function style                            # Default plot options for plotting functions.
+
+# Numbered styles:
+
+set style    1       lines color rgb(1,0,0,0.5) fillcolor hsb(0,1,1,0.25)  # style    1.
+

@@ -166,7 +166,7 @@ static int fitPoint(ppl_context *c, const fitComm *p, pplObj *fn, pplExpr *dummy
 
     // Call the function, which replaces it and its arguments on the stack with its value
     c->errStat.errMsgExpr[0] = '\0';
-    ppl_fnCall(c, dummy, 0, 1, 1, 1);
+    ppl_fnCall(c, dummy, 0, p->NArgs, 1, 1);
     out = &c->stack[c->stackPtr - 1];
 
     // Report a failure to evaluate the function
@@ -302,7 +302,7 @@ static double fitResidual(fitComm *p) {
         }
 
     // Check there's enough space on the stack
-    ppl_stackMustHave(c, p->NArgs);
+    ppl_stackMustHave(c, p->NArgs + 1);
     // Report a stack overflow
     if (c->stackFull) {
         strcpy(errText, "stack overflow in the fit command.");

@@ -64,6 +64,7 @@ typedef struct pplset_graph {
             GridMajCol1234Space, GridMinColor, GridMinCol1234Space, key, KeyColumns, KeyPos, samples, SamplesX,
             SamplesXAuto, SamplesY, SamplesYAuto, Sample2DMethod, TextColor, TextCol1234Space, TextHAlign, TextVAlign,
             Tlog, Ulog, Vlog;
+    double AxesColorAlpha, GridMajColorAlpha, GridMinColorAlpha, TextColorAlpha; // Opacities of the colors below
     double AxesColor1, AxesColor2, AxesColor3, AxesColor4, GridMajColor1, GridMajColor2, GridMajColor3, GridMajColor4,
             GridMinColor1, GridMinColor2, GridMinColor3, GridMinColor4, TextColor1, TextColor2, TextColor3, TextColor4;
     double aspect, zaspect, bar, ContoursList[MAX_CONTOURS], FontSize, LineWidth, PointSize, PointLineWidth, projection;
@@ -124,10 +125,10 @@ typedef struct ppl_settings_struc {
     pplset_graph graph_current;
     int palette_current[PALETTE_LENGTH], paletteS_current[PALETTE_LENGTH];
     double palette1_current[PALETTE_LENGTH], palette2_current[PALETTE_LENGTH], palette3_current[PALETTE_LENGTH],
-            palette4_current[PALETTE_LENGTH];
+            palette4_current[PALETTE_LENGTH], paletteA_current[PALETTE_LENGTH]; // paletteA is the opacity of each color
     int palette_default[PALETTE_LENGTH], paletteS_default[PALETTE_LENGTH];
     double palette1_default[PALETTE_LENGTH], palette2_default[PALETTE_LENGTH], palette3_default[PALETTE_LENGTH],
-            palette4_default[PALETTE_LENGTH];
+            palette4_default[PALETTE_LENGTH], paletteA_default[PALETTE_LENGTH];
     withWords plot_styles[MAX_PLOTSTYLES], plot_styles_default[MAX_PLOTSTYLES];
     pplset_axis axis_default;
     pplset_axis XAxes[MAX_AXES], XAxesDefault[MAX_AXES];

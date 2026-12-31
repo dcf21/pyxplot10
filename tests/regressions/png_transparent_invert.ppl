@@ -1,0 +1,28 @@
+# Inverting the colors of a transparent image must not invert its transparency. The image is placed on top of a red box
+# in a second canvas, whose colors are then tested.
+set multiplot
+foreach t in ["png", "gif"] {
+ clear
+ set nodisplay
+ box from 0,0 to 1,1 with color null fillcolor rgb(0,0,1)
+ box from 2,0 to 3,1 with color null fillcolor gray(0.2)
+ set display
+ exec "set term %s transparent invert dpi 254 noantialias" % (t)
+ set output "out.%s" % (t)
+ refresh
+
+ clear
+ set nodisplay
+ box from 0,0 to 3,1 with color null fillcolor rgb(1,0,0)
+ image "out.%s" % (t) at 0,0 width 3
+ set display
+ set term bmp noinvert solid
+ set output "out.bmp"
+ refresh
+ interpolate 2d bmp_r r() "out.bmp"
+ interpolate 2d bmp_g g() "out.bmp"
+ interpolate 2d bmp_b b() "out.bmp"
+ assert (r(50,50) > 0.99) and (g(50,50) > 0.99) and (b(50,50) < 0.01) "Blue was not inverted in %s output" % (t)
+ assert (abs(r(250,50) - 0.8) < 0.01) and (abs(g(250,50) - 0.8) < 0.01) "Gray was not inverted in %s output" % (t)
+ assert (r(150,50) > 0.99) and (g(150,50) < 0.01) "Transparent background became opaque in %s output" % (t)
+}

@@ -1219,7 +1219,7 @@ static void pplmethod_colToRGB(ppl_context *c, pplObj *in, const int nArgs, int 
     double r, g, b;
     // Convert the components to RGB, if they are not already
     pplcol_toRGB(a, &r, &g, &b);
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, r, g, b, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_RGB, r, g, b, 0, a->exponent[12]); // The opacity is unchanged
 }
 
 //! pplmethod_colToCMYK - Implement the toCMYK() method of colors, which returns a CMYK representation of a color
@@ -1238,7 +1238,7 @@ static void pplmethod_colToCMYK(ppl_context *dummy, pplObj *in, const int nArgs,
     double c, m, y, k;
     // Convert the components to CMYK, if they are not already
     pplcol_toCMYK(a, &c, &m, &y, &k);
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_CMYK, c, m, y, k);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_CMYK, c, m, y, k, a->exponent[12]); // The opacity is unchanged
 }
 
 //! pplmethod_colToHSB - Implement the toHSB() method of colors, which returns an HSB representation of a color
@@ -1256,7 +1256,7 @@ static void pplmethod_colToHSB(ppl_context *c, pplObj *in, const int nArgs, int 
     double h, s, b;
     // Convert the components to HSB, if they are not already
     pplcol_toHSB(a, &h, &s, &b);
-    pplObjColor(&OUTPUT, 0, SW_COLSPACE_HSB, h, s, b, 0);
+    pplObjColor(&OUTPUT, 0, SW_COLSPACE_HSB, h, s, b, 0, a->exponent[12]); // The opacity is unchanged
 }
 
 //! vectorUnitError - Report an attempt to add a number to a vector with conflicting physical dimensions

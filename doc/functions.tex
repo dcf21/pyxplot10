@@ -67,7 +67,7 @@ namespace, are listed in subsections below.
 \funcdef{chr($x$)}{returns the character with numerical ASCII code $x$.}
 \funcdef{classOf($x$)}{returns the class prototype of the object x, where $x$ may be of any object type.}
 \funcdef{cmp($a,b$)}{returns $1$ if $a>b$, $-1$ if $a<b$ and zero if $a=b$.}
-\funcdef{cmyk($c,m,y,k$)}{returns a color object with the specified CMYK components in the range 0--1.}
+\funcdef{cmyk($c,m,y,k$[,$alpha$])}{returns a color object with the specified CMYK components in the range 0--1. The optional argument $alpha$ is the opacity of the color, from 0 (transparent) to 1 (opaque, the default); see Section~\ref{sec:transparency}.}
 \funcdef{conjugate($z$)}{returns the complex conjugate of the complex number $z$, which may have any physical dimensions.}
 \funcdef{copy($o$)}{returns a copy of the data structure $o$, which may be of any object type. Nested data structures are not copied; see deepcopy($o$) for this.}
 \funcdef{cos($z$)}{returns the cosine of $z$, where $z$ may be any complex number and must either have physical dimensions of angle or be a dimensionless number, in which case it is understood to be measured in radians.}
@@ -97,11 +97,11 @@ namespace, are listed in subsections below.
 \funcdef{gamma($x$)}{evaluates the gamma function $\Gamma(x)$, where $x$ must be a dimensionless real number.}
 \funcdef{gcd(...)}{returns the greatest common divisor (a.k.a.\ highest common factor) of its arguments, which should be dimensionless non-zero positive integers.}
 \funcdef{globals()}{returns a dictionary of all currently-defined global variables.}
-\funcdef{gray($x$)}{returns color object representing a shade of gray with brightness $x$ in the range 0--1.}
-\funcdef{grey($x$)}{returns color object representing a shade of gray with brightness $x$ in the range 0--1.}
+\funcdef{gray($x$[,$alpha$])}{returns a color object representing a shade of gray with brightness $x$ in the range 0--1. The optional argument $alpha$ is the opacity of the color, from 0 (transparent) to 1 (opaque, the default); see Section~\ref{sec:transparency}.}
+\funcdef{grey($x$[,$alpha$])}{returns a color object representing a shade of gray with brightness $x$ in the range 0--1. The optional argument $alpha$ is the opacity of the color, from 0 (transparent) to 1 (opaque, the default); see Section~\ref{sec:transparency}.}
 \funcdef{hcf(...)}{returns the highest common factor (a.k.a.\ greatest common divisor) of its arguments, which should be dimensionless non-zero positive integers.}
 \funcdef{heaviside($x$)}{returns the Heaviside function, defined to be one for $x\geq0$ and zero otherwise. $x$ must be a dimensionless real number.}
-\funcdef{hsb($h,s,b$)}{returns color object with specified hue, saturation and brightness in the range 0--1.}
+\funcdef{hsb($h,s,b$[,$alpha$])}{returns a color object with specified hue, saturation and brightness in the range 0--1. The optional argument $alpha$ is the opacity of the color, from 0 (transparent) to 1 (opaque, the default); see Section~\ref{sec:transparency}.}
 \funcdef{hyperg\_0F1($c,x$)}{evaluates the hypergeometric function $_0F_1(c,x)$. All inputs must be dimensionless real numbers. For reference, the implementation used is GSL's {\tt gsl\_sf\_hyperg\_0F1} function.}
 \funcdef{hyperg\_1F1($a,b,x$)}{evaluates the hypergeometric function $_1F_1(a,b,x)$. All inputs must be dimensionless real numbers. For reference, the implementation used is GSL's {\tt gsl\_sf\_hyperg\_1F1} function.}
 \funcdef{hyperg\_2F0($a,b,x$)}{evaluates the hypergeometric function $_2F_0(a,b,x)$. All inputs must be dimensionless real numbers.For reference, the implementation used is GSL's {\tt gsl\_sf\_hyperg\_2F0} function.}
@@ -141,7 +141,7 @@ namespace, are listed in subsections below.
 \funcdef{raise($e,s$)}{raises the exception $e$, with error string $s$. $e$ should be an exception object; $s$ should be an error message string.}
 \funcdef{range([$f$],$l$,[$s$])}{returns a vector of uniformly-spaced numbers between $f$ and $l$, with stepsize $s$. If not specified, $f=0$ and $s=1$. If two arguments are specified, these are interpreted as $f$ and $l$. The arguments may have any physical units, so long as they match.}
 \funcdef{Re($z$)}{returns the real part of the complex number $z$, which may have any physical units. The number returned shares the same physical units as $z$.}
-\funcdef{rgb($r,g,b$)}{returns a color object with specified RGB components in the range 0--1.}
+\funcdef{rgb($r,g,b$[,$alpha$])}{returns a color object with specified RGB components in the range 0--1. The optional argument $alpha$ is the opacity of the color, from 0 (transparent) to 1 (opaque, the default); see Section~\ref{sec:transparency}.}
 \funcdef{romanNumeral($x$)}{returns the Roman numeral representing the number $x$, for any positive dimensionless real input less than 10,000.}
 \funcdef{root($z,n$)}{returns the $n$th root of $z$. $z$ may be any complex number, and may have any physical dimensions. $n$ must be a dimensionless integer. When complex arithmetic is enabled, and whenever $z$ is positive, this function is entirely equivalent to {\tt pow(z,1/n)}. However, when $z$ is negative and complex arithmetic is disabled, the expression {\tt pow(z,1/n)} may not be evaluated, since it will in general have a small imaginary part for any finite-precision floating-point representation of $1/n$. The expression {\tt root(z,n)}, on the other hand, may be evaluated under such conditions, providing that $n$ is an odd integer.}
 \funcdef{round($x$)}{rounds the value $x$ to the nearest integer. If $x$ is exactly halfway between integers, it is rounded away from zero. $x$ must be a dimensionless real number.}

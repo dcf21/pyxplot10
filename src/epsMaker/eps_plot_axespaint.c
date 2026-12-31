@@ -442,6 +442,7 @@ void eps_plot_setAxesStyle(EPSComm *x, withWords *ww) {
         ww->color2 = s->AxesColor2;
         ww->color3 = s->AxesColor3;
         ww->color4 = s->AxesColor4;
+        ww->colorAlpha = s->AxesColorAlpha;
         ww->USEcolor1234 = 1;
     }
     ww->linewidth = EPS_AXES_LINEWIDTH;

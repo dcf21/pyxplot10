@@ -62,6 +62,7 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     unsigned width, height, depth;
     unsigned long size;
     int os2;
+    int masksInHeader = 0; // Flag indicating whether the bit masks of a 16-bit image were part of its header
 
     // The image has no data until it has been read successfully
     image->data = image->palette = image->trans = NULL;
@@ -127,7 +128,18 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
         }
         off2 += 40 - 12;
 
-        // Skip any longer header
+        // Longer headers include the bit masks used by 16-bit images
+        if (excess >= 12) {
+            if (fread(buff + 40, 12, 1, in) != 1) {
+                ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
+                return;
+            }
+            off2 += 12;
+            excess -= 12;
+            masksInHeader = 1;
+        }
+
+        // Skip the rest of any longer header
         if (excess) {
             off2 += excess;
             for (; excess; excess--) fgetc(in); // Can't seek stdin
@@ -237,7 +249,7 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
         image->colour = BMP_COLOUR_RGB;
     }
 
-    if ((depth == 16) && (encode == 3)) // Must read 12 byte pseudopalette
+    if ((depth == 16) && (encode == 3) && (!masksInHeader)) // Must read 12 byte pseudopalette
     {
         // Read the bit masks
         if (fread(buff + 40, 12, 1, in) != 1) {
@@ -380,9 +392,6 @@ void ppl_bmp_bmp16read(pplerr_context *ec, FILE *in, const unsigned char *header
 
         // A red mask of f800 means 5-6-5 bits
         if (palette[1] & 0x80) is15 = 0;
-    } else if (header[30] != 0) {
-        ppl_error(ec, ERR_FILE, -1, -1, "This 16-bit bitmap file has invalid compression type");
-        return;
     }
 
     // Log the format in debugging mode

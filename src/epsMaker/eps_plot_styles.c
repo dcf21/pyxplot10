@@ -94,6 +94,7 @@ void eps_withwords_default(const EPSComm *x, withWords *output, const pplset_gra
             output->color2 = x->c->set->palette2_current[i];
             output->color3 = x->c->set->palette3_current[i];
             output->color4 = x->c->set->palette4_current[i];
+            output->colorAlpha = x->c->set->paletteA_current[i];
             output->USEcolor1234 = 1;
         }
         output->AUTOcolor = Ccounter + 5;

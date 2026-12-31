@@ -33,14 +33,18 @@ plot 'data' with color red
 \end{verbatim}
 
 \noindent it is also possible to make custom colors using the {\tt rgb(r,g,b)},
-{\tt cmyk(c,m,y,k)}, {\tt gray(g)} and {\tt hsb(h,s,b)} functions, whose inputs
-should be in the range 0--1. For example:
+{\tt cmyk(c,m,y,k)}, {\tt gray(x)} and {\tt hsb(h,s,b)} functions, whose inputs
+should be in the range 0--1. Each of these functions takes an optional final
+argument, which sets the opacity of the color; see
+Section~\ref{sec:transparency}. For example:
 
 \begin{verbatim}
 plot 'data' with color rgb(0.8,0.8,0.2)
 
 myColor = cmyk(0.2,0.8,0.8,0.1)
 plot 'data' with color myColor
+
+plot 'data' with color rgb(0.8,0.8,0.2,0.5) # Half transparent
 \end{verbatim}
 
 These figures also exclude the 100~shades of gray which Pyxplot recognises,

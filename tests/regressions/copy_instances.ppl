@@ -1,0 +1,20 @@
+# Copies of a class instance used to share its pointer to its class, which was therefore freed more than once, causing
+# crashes
+shape = types.module()
+shape.name = "none"
+shape.describe() = self.name + "!"
+for i = 1 to 50 {
+ a = shape()
+ a.name = "square"
+ b = copy(a)
+ d = deepcopy(a)
+ b.name = "circle"
+ d.name = "triangle"
+ e = deepcopy([a, {"x": b}])
+ m = types.module(a)
+ a = 0
+ b = copy(b)
+}
+print "%s %s %s %s" % (b.name, d.name, e[0].name, e[1]["x"].name)
+print "%s %s %s" % (b.describe(), d.describe(), m.describe())
+print "%s %s" % (classOf(b), classOf(d))
