@@ -1,0 +1,9 @@
+# test: mode=stdin status=0
+# Before Pyxplot 0.10.0, $name returned the column before the one named, a name which was not in the data file could
+# make Pyxplot crash, and the last name in the list was not recognised if it was followed by a space
+foreach datum t,d,s in "named_columns.dat" using $Time:$Distance:$Speed { print "%s %s %s"%(t,d,s); }
+foreach datum t,d,s in "named_columns.dat" using Time:Distance:Speed { print "%s %s %s"%(t,d,s); }
+foreach datum t,d in "named_columns_units.dat" using $Time:$Distance/$Time { print "%s %s"%(t,d); }
+foreach datum t,d in "named_columns.dat" using $Time:$Absent { print "%s %s"%(t,d); }
+foreach datum t,d in "named_columns.dat" using 1:$Absent+1 { print "%s %s"%(t,d); }
+print "Pyxplot is still running"

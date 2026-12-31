@@ -1,0 +1,14 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, blank items in using lists, and using lists which were too short for a plot's style, made
+# Pyxplot crash
+set terminal eps
+set output "using_items.eps"
+foreach datum a,b in "five_columns.dat" using 1::2 { print "%s %s"%(a,b); }
+foreach datum a,b in "five_columns.dat" using :2 { print "%s %s"%(a,b); }
+plot "five_columns.dat" using :2 with points
+plot "five_columns.dat" using 1::2 with yerrorbars
+plot "five_columns.dat" using 1:2 with yerrorbars
+plot [0:1] sin(x) using :2 with points
+# Columns which the plot style does not need are ignored
+plot "five_columns.dat" using 1:2:3:4 with points
+print "Pyxplot is still running"

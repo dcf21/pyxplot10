@@ -1,0 +1,15 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, plot styles and axes with numbers beyond the limits, and plot styles which were defined in
+# terms of each other, wrote outside the arrays which hold them
+set terminal eps
+set output "limits.eps"
+plot [0:1] x with style 127
+plot [0:1] x with style 128
+plot [0:1] x with style -1
+set x127 label "Last axis"
+set x128 label "Too many axes"
+plot [0:1] x axes x1y500
+set style 1 style 2
+set style 2 style 1
+plot [0:1] x with style 1
+print "Pyxplot is still running"

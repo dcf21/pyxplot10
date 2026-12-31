@@ -459,7 +459,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
                 if ((stat) || (errpos >= 0)) continue;
                 memcpy(&c->stack[sp1], &val, sizeof(pplObj));
                 for (; i < ei; i++) { stkpos[i] = sp1; }
-                for (; stkpos[i] == sp2; i++) { stkpos[i] = sp1; }
+                for (; (i < tlen) && (stkpos[i] == sp2); i++) { stkpos[i] = sp1; }
             }
 
     // Evaluate * and / operators if unit() is either argument
@@ -486,7 +486,7 @@ void ppl_texify_generic(ppl_context *c, char *in, const int inlen, int *end, cha
                 if ((stat) || (errpos >= 0)) continue;
                 memcpy(&c->stack[sp1], &val, sizeof(pplObj));
                 for (; i < ei; i++) { stkpos[i] = sp1; }
-                for (; stkpos[i] == sp2; i++) { stkpos[i] = sp1; }
+                for (; (i < tlen) && (stkpos[i] == sp2); i++) { stkpos[i] = sp1; }
             }
 
     // Produce tex output

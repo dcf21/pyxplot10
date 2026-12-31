@@ -1,0 +1,13 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, reading from the end of a file returned meaningless text, and reading the lines of a file
+# which was only open for writing never finished
+f = open("two_lines.txt", "r")
+print f.readlines()
+print "<%s>"%(f.read())
+f.setPos(0)
+print f.read()
+print "<%s>"%(f.read())
+f.close()
+f = open("output.txt", "w")
+print f.readlines()
+f.close()

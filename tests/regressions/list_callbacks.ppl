@@ -1,0 +1,40 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, the filter(), map(), reduce() and sortOn() methods read memory which had been freed if the
+# function they called changed the list. They now work on the members which the list had when they were called.
+l = [1,2,3,4,5]
+f(a) = l.pop()>0
+print l.filter(f)
+print l
+l = [1,2,3]
+f(a) = l.append(10*a).len()
+print l.map(f)
+print l
+l = [1,2,3,4]
+f(a,b) = l.pop()
+print l.reduce(f)
+print l
+v = vector(1,2,3)
+f(a) = v.append(10*a).len()
+print v.map(f)
+print v
+f(a) = v.append(a).len()>8
+print v.filter(f)
+f(a,b) = v.append(a).len()
+print v.reduce(f)
+# A list which changes while it is being sorted cannot be put in order
+l = [1,2,3,4,5,6]
+f(a,b) = l.pop()
+l.sortOn(f)
+# Ordinary uses of these methods
+l = [5,3,9,1]
+f(a,b) = b-a
+print l.sortOn(f)
+print l
+print l.map(sqrt)
+f(a) = a>3
+print l.filter(f)
+f(a,b) = a+b
+print l.reduce(f)
+f(a,b) = "not a number"
+print l.sortOn(f)
+print l

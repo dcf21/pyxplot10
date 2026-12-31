@@ -55,6 +55,33 @@
        about AD 900 were up to a month out. Dates which cannot be expressed in
        the current calendar, e.g. before the start of the Hebrew calendar, are
        printed as Julian Dates rather than as blank lines.
+     - Naming columns of data files in expressions, e.g. $Time, returned the
+       column before the one named. A name which was not in the file could
+       cause a crash, and the last name in the list was not recognised if it
+       was followed by a space.
+     - Crashes when a using list had blank items, or too few items for the
+       plot style; when plot styles were defined in terms of each other, or
+       had numbers above 127; when axes had numbers above 127; when a whole
+       row of a matrix was assigned to; and when dates billions of years away
+       were displayed.
+     - The limits on the row and column numbers of matrices which are not
+       square were the wrong way round, so some elements could not be read.
+     - The filter(), map(), reduce() and sortOn() methods read memory which
+       had been freed if the function they called changed the list.
+     - Damaged BMP images could cause crashes.
+     - The interpolate command misread BMP images with 1 or 4 bits per pixel.
+     - The read() method of files returned meaningless text at the end of a
+       file, and readlines() never finished if the file was open only for
+       writing.
+     - random.poisson() never finished if its mean was very large, and
+       random.chisq() and random.tdist() accepted negative numbers of degrees
+       of freedom.
+     - mod(x,y) reported a loss of accuracy whenever y was negative, but not
+       when x was large and negative.
+     - The << and >> operators gave meaningless results when shifting by a
+       negative number of bits, or by too many. They now give an error if the
+       result is out of range.
+     - Raising a unit to the power of nan gave an internal error.
    - The unit planck_impedence has been renamed planck_impedance; the old
      spelling is still accepted.
    - Physical constants have been updated to their CODATA 2022 values, or their

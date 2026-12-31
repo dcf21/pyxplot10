@@ -2249,7 +2249,7 @@ static int ppl_getPlotData(ppl_context *c, parserLine *pl, parserOutput *in, can
     // Read using fields
     {
         int Nusing = 0, i = 0;
-        int hadNonNullUsingItem = 0;
+        int hadNonNullUsingItem = 0, hadNullUsingItem = 0;
         int pos = ptab[PARSE_INDEX_using_list] + stkbase;
         const int o = ptab[PARSE_INDEX_using_item];
 
@@ -2269,10 +2269,18 @@ static int ppl_getPlotData(ppl_context *c, parserLine *pl, parserOutput *in, can
                     return 1;
                 }
                 if (stk[pos + o].objType == PPLOBJ_EXP) hadNonNullUsingItem = 1;
+                else hadNullUsingItem = 1;
                 Nusing++;
             }
             if ((!hadNonNullUsingItem) && (Nusing == 1))
                 Nusing = 0; // If we've only had one using item, and it was blank, this is a parser abberation
+            // Otherwise, none of the using items may be blank
+            if ((Nusing > 0) && hadNullUsingItem) {
+                ppl_error(&c->errcontext, ERR_SYNTAX, -1, -1, "Blank item in the using list.");
+                free(new);
+                new = NULL;
+                return 1;
+            }
             new->NUsing = Nusing;
             // Store copies of the using items, with room for extra items needed by style modifiers
             if (Nusing < 1) {

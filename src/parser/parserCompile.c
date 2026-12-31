@@ -773,8 +773,8 @@ static int parse_descend(ppl_context *c, parserStatus *s, const int writeOut, co
                             // Read the axis number, if any; it defaults to 1
                             if (ppl_validFloat(line + *linepos + 1, NULL)) {
                                 const double ad = ppl_getFloat(line + *linepos + 1, &explen);
-                                // Axis numbers must be positive
-                                if ((ad <= 0) || (ad >= INT_MAX)) {
+                                // Axis numbers must be positive, and there is a fixed limit on the number of axes
+                                if ((ad <= 0) || (ad >= MAX_AXES)) {
                                     status = 0;
                                     goto item_cleanup;
                                 }

@@ -705,6 +705,9 @@ void eps_plot_ReadAccessibleData(EPSComm *x) {
                 else if ((pd->function) && (pd->NFunctions >= 3) && (pd->NFunctions <= 6)) NExpect = pd->NFunctions;
             }
 
+            // Columns which the plot style does not need are ignored
+            if (NUsing > NExpect) NUsing = NExpect;
+
             // Add any using items needed by style expressions
             if (eps_plot_AddUsingItemsForWithWords(c, &pd->ww_final, &NExpect, &autoUsingList, &UsingList, &NUsing,
                                                    &nObjs, msg)) {
@@ -712,6 +715,17 @@ void eps_plot_ReadAccessibleData(EPSComm *x) {
                 *(x->status) = 1;
                 return;
             } // Add extra using items for, e.g. "linewidth $3".
+
+            // There must be a using item for every column which the plot style needs
+            if (NExpect != NUsing) {
+                ppl_snprintfTrunc(
+                        msg, sizeof(msg),
+                        "The supplied using ... clause contains the wrong number of items. We need %d columns of data, but %d have been supplied.",
+                        NExpect, NUsing);
+                ppl_error(&c->errcontext, ERR_SYNTAX, -1, -1, msg);
+                *(x->status) = 1;
+                return;
+            }
 
             if (pd->function == 0) // Read data from file
             {

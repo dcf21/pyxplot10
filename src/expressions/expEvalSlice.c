@@ -205,7 +205,7 @@ void ppl_sliceItem(ppl_context *context, const int getPtr, int *status, int *err
         case PPLOBJ_MAT: {
             pplMatrix *mob = (pplMatrix *) called.auxil;
             gsl_matrix *min = mob->m;
-            const int minl = mob->sliceNext ? min->size1 : min->size2;
+            const int minl = mob->sliceNext ? min->size2 : min->size1;
             int p = args[0].real;
             if (p < 0) p += minl;
             // The row must exist
@@ -392,7 +392,7 @@ void ppl_sliceRange(ppl_context *context, const int minset, int min, const int m
         case PPLOBJ_MAT: {
             pplMatrix *mob = (pplMatrix *) called.auxil;
             gsl_matrix *matin = mob->m;
-            const int minl = mob->sliceNext ? matin->size1 : matin->size2;
+            const int minl = mob->sliceNext ? matin->size2 : matin->size1;
             if (!minset) min = 0;
             else if (min < 0) min += minl;
             if (!maxset) max = minl;

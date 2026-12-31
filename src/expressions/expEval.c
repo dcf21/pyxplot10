@@ -150,12 +150,49 @@ int ppl_castToInt(ppl_context *context, pplObj *x, const char *op, const pplExpr
         return 1;
     }
     // The number must fit in an int
-    if ((x->real < INT_MIN) || (x->real > INT_MAX)) {
+    if (!((x->real >= INT_MIN) && (x->real <= INT_MAX))) { // NaN is also rejected
         ppl_snprintfTrunc(context->errStat.errBuff, sizeof(context->errStat.errBuff),
                           "The %s operator can only act on integers in the range %d to %d.", op, INT_MIN, INT_MAX);
         ppl_tbAddExpr(context, expr, ERR_RANGE, charpos, "");
         return 1;
     }
+    return 0;
+}
+
+//! shiftBits - Evaluate one of the operators <<, >>, <<= and >>=, which multiply or divide an integer by a power of two
+//! \param [in] context - The Pyxplot context
+//! \param [in] a - The integer to shift
+//! \param [in] b - The number of bits to shift it by
+//! \param [in] left - If true, shift to the left; otherwise, to the right
+//! \param [out] out - Set to the result
+//! \param [in] op - The name of the operator, used in error messages
+//! \param [in] expr - The expression being evaluated, used to report errors
+//! \param [in] charpos - The position in <expr> of the operator being evaluated
+//! \return Zero on success, or nonzero if <b> is negative or the result does not fit in an int
+
+static int shiftBits(ppl_context *context, const int a, const int b, const int left, double *out, const char *op,
+                     const pplExpr *expr, const int charpos) {
+    // The result of shifting by a negative number of bits is undefined
+    if (b < 0) {
+        ppl_snprintfTrunc(context->errStat.errBuff, sizeof(context->errStat.errBuff),
+                          "The %s operator cannot shift numbers by a negative number of bits.", op);
+        ppl_tbAddExpr(context, expr, ERR_RANGE, charpos, "");
+        return 1;
+    }
+    // Shifting to the right by more than the length of an int gives the same result as shifting out all but its sign
+    if (!left) {
+        *out = a >> ((b > 31) ? 31 : b);
+        return 0;
+    }
+    // Shifting to the left may give a number which is too large to represent
+    const double result = ldexp((double) a, b);
+    if ((result < INT_MIN) || (result > INT_MAX)) {
+        ppl_snprintfTrunc(context->errStat.errBuff, sizeof(context->errStat.errBuff),
+                          "The %s operator produced a number outside the range %d to %d.", op, INT_MIN, INT_MAX);
+        ppl_tbAddExpr(context, expr, ERR_OVERFLOW, charpos, "");
+        return 1;
+    }
+    *out = result;
     return 0;
 }
 
@@ -401,6 +438,13 @@ static int assignToVariable(ppl_context *context, pplObj *o, pplObj *tmp, const 
     tmp->refCount = 1;
     // Assign either to a variable, or to an element of a vector or matrix (which self_dval points to)
     if (o->self_dval == NULL) {
+        // A row of a matrix is a temporary vector, which has no variable of its own to assign to
+        if ((o->objType == PPLOBJ_VEC) && (o->self_lval != NULL) && (o->self_lval->objType == PPLOBJ_MAT)) {
+            ppl_snprintfTrunc(context->errStat.errBuff, sizeof(context->errStat.errBuff),
+                              "Cannot assign to a whole row of a matrix; assign to its elements individually.");
+            ppl_tbAddExpr(context, inExpr, ERR_TYPE, charpos, "");
+            return 1;
+        }
         // Assign to a variable, preserving its memory-management flags
         ppl_objReplace(o->self_lval, tmp);
     } else {
@@ -950,14 +994,18 @@ pplObj *ppl_expEval(ppl_context *context, pplExpr *inExpr, int *lastOpAssign, co
                     case PPL_OP_SHIFT_LEFT: {
                         if (ppl_castToInt(context, stk - 1, "<<", inExpr, charpos)) goto cast_fail;
                         if (ppl_castToInt(context, stk - 2, "<<", inExpr, charpos)) goto cast_fail;
-                        (stk - 2)->real = ((int) (stk - 2)->real) << ((int) (stk - 1)->real);
+                        if (shiftBits(context, (int) (stk - 2)->real, (int) (stk - 1)->real, 1, &(stk - 2)->real, "<<",
+                                      inExpr, charpos))
+                            goto cast_fail;
                         ppl_stackPop(context); // Pop the right-hand operand; the result has replaced the left-hand one
                         break;
                     }
                     case PPL_OP_SHIFT_RIGHT: {
                         if (ppl_castToInt(context, stk - 1, ">>", inExpr, charpos)) goto cast_fail;
                         if (ppl_castToInt(context, stk - 2, ">>", inExpr, charpos)) goto cast_fail;
-                        (stk - 2)->real = ((int) (stk - 2)->real) >> ((int) (stk - 1)->real);
+                        if (shiftBits(context, (int) (stk - 2)->real, (int) (stk - 1)->real, 0, &(stk - 2)->real, ">>",
+                                      inExpr, charpos))
+                            goto cast_fail;
                         ppl_stackPop(context); // Pop the right-hand operand; the result has replaced the left-hand one
                         break;
                     }
@@ -1124,12 +1172,16 @@ pplObj *ppl_expEval(ppl_context *context, pplExpr *inExpr, int *lastOpAssign, co
                         case PPL_ASSIGN_SHIFT_LEFT:
                             if (ppl_castToInt(context, in, "<<=", inExpr, charpos)) goto cast_fail;
                             if (ppl_castToInt(context, o, "<<=", inExpr, charpos)) goto cast_fail;
-                            tmp->real = ((int) o->real) << ((int) in->real);
+                            if (shiftBits(context, (int) o->real, (int) in->real, 1, &tmp->real, "<<=", inExpr,
+                                          charpos))
+                                goto cast_fail;
                             break;
                         case PPL_ASSIGN_SHIFT_RIGHT:
                             if (ppl_castToInt(context, in, ">>=", inExpr, charpos)) goto cast_fail;
                             if (ppl_castToInt(context, o, ">>=", inExpr, charpos)) goto cast_fail;
-                            tmp->real = ((int) o->real) >> ((int) in->real);
+                            if (shiftBits(context, (int) o->real, (int) in->real, 0, &tmp->real, ">>=", inExpr,
+                                          charpos))
+                                goto cast_fail;
                             break;
                         case PPL_ASSIGN_POWER:
                             ppl_uaPow(context, o, in, tmp, &status, &errType, context->errStat.errBuff);
@@ -1264,6 +1316,12 @@ pplObj *ppl_expEval(ppl_context *context, pplExpr *inExpr, int *lastOpAssign, co
                     if (malloced) {
                         free(name);
                         name = NULL;
+                    }
+                    // If there is no such column, the name is still on the stack, but it has been freed
+                    if (context->errStat.status) {
+                        pplObjNum(&context->stack[context->stackPtr - 1], 0, 0, 0);
+                        context->stack[context->stackPtr - 1].refCount = 1;
+                        goto cast_fail;
                     }
                 } else {
                     ppl_snprintfTrunc(

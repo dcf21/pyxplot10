@@ -165,8 +165,15 @@ void ppl_withWordsFromDict(ppl_context *context, parserOutput *in, const parserL
     // The number of a style set with "set style"
     if (got) {
         tempint = (int) round(stk[pos].real);
-        out->style = tempint;
-        out->USEstyle = 1;
+        // The style must exist
+        if ((tempint < 0) || (tempint >= MAX_PLOTSTYLES)) {
+            char msg[PPL_MSG_LENGTH];
+            ppl_snprintfTrunc(msg, sizeof(msg), "plot style numbers must be in the range 0-%d", MAX_PLOTSTYLES - 1);
+            ppl_error(&context->errcontext, ERR_GENERIC, -1, -1, msg);
+        } else {
+            out->style = tempint;
+            out->USEstyle = 1;
+        }
     }
     pos = ptab[PARSE_INDEX_pointlinewidth];
     got = (pos >= 0) && (stk[pos].objType == PPLOBJ_NUM);
@@ -308,11 +315,11 @@ void ppl_withWordsMerge(ppl_context *context, withWords *out, const withWords *a
     // Apply each input in turn
     for (int i = 4; i >= 0; i--) {
         // Numbered styles which refer to one another in a loop would expand forever
-        if (i > 24) {
+        if (i > 23) {
             ppl_error(&context->errcontext, ERR_GENERIC, -1, -1,
                       "Iteration depth exceeded whilst substituting plot styles. Infinite plot style loop suspected.");
             return;
-        } // i can reach 24 when recursion happens
+        } // i can reach 24 when recursion happens, and the last element of InputArray is number 24
         x = InputArray[i];
         if (x == NULL) continue;
         if ((x->USEstyle) && (!BlockStyleSubstitution[i])) // Substitute for numbered plot styles

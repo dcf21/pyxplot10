@@ -1,0 +1,6 @@
+piped input:7:named_columns.dat:3: In the expression <$Absent >, the requested column named 'Absent' does not exist on line 3.
+piped input:7:named_columns.dat:4: In the expression <$Absent >, the requested column named 'Absent' does not exist on line 4.
+piped input:7:named_columns.dat:5: In the expression <$Absent >, the requested column named 'Absent' does not exist on line 5.
+piped input:8:named_columns.dat:3: In the expression <$Absent+1 >, the requested column named 'Absent' does not exist on line 3.
+piped input:8:named_columns.dat:4: In the expression <$Absent+1 >, the requested column named 'Absent' does not exist on line 4.
+piped input:8:named_columns.dat:5: In the expression <$Absent+1 >, the requested column named 'Absent' does not exist on line 5.

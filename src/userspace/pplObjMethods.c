@@ -1409,9 +1409,10 @@ static void pplmethod_vectorExtend(ppl_context *c, pplObj *in, const int nArgs, 
     updateInPlace(st, &OUTPUT);
 }
 
-//! pplmethod_vectorFilter - Implement the filter(f) method of vectors, which takes a pointer to a function of one
-//! argument, f(a). It calls the function for every element of the vector, and returns a new vector of those elements
-//! for which f(a) tests true
+//! callMethodOnCopy - Call a method on a copy of the object it was called on. This is used by methods which loop over
+//! the members of a list or vector, passing each to a function supplied by the user, since that function may itself add
+//! or remove members, or replace the object altogether.
+//! \param [in] method - The C function which implements the method
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -1421,8 +1422,37 @@ static void pplmethod_vectorExtend(ppl_context *c, pplObj *in, const int nArgs, 
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_vectorFilter(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
-                                   char *errText) {
+static void callMethodOnCopy(void (*method)(ppl_context *, pplObj *, const int, int *, int *, char *), ppl_context *c,
+                             pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
+    pplObj *st = in[-1].self_this;
+    pplObj copy;
+    copy.refCount = 1;
+    // Copy the list or vector, but not the objects which a list contains
+    if (pplObjDeepCpy(&copy, st, 0, 0, 1) == NULL) {
+        ppl_funcError(status, errType, errText, ERR_MEMORY, "Out of memory.");
+        return;
+    }
+    // Call the method on the copy
+    in[-1].self_this = &copy;
+    method(c, in, nArgs, status, errType, errText);
+    if (in[-1].self_this == &copy) in[-1].self_this = st;
+    ppl_garbageObject(&copy);
+}
+
+//! pplmethod_vectorFilter_slave - Do the work of the filter(f) method of vectors, which takes a pointer to a function
+//! of one argument, f(a). It calls the function for every element of the vector, and returns a new vector of those
+//! elements for which f(a) tests true
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_vectorFilter_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                         char *errText) {
     const char *FunctionDescription = "filter(f)";
     pplObj *st = in[-1].self_this;
     gsl_vector *va = ((pplVector *) st->auxil)->v;
@@ -1515,6 +1545,21 @@ static void pplmethod_vectorFilter(ppl_context *c, pplObj *in, const int nArgs, 
     for (i = 0; i < ovlen; i++) gsl_vector_set(vo, i, ovec[i]);
     ppl_unitsDimCpy(&OUTPUT, st);
     return;
+}
+
+//! pplmethod_vectorFilter - Implement the filter(f) method of vectors, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_vectorFilter(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                   char *errText) {
+    callMethodOnCopy(&pplmethod_vectorFilter_slave, c, in, nArgs, status, errType, errText);
 }
 
 //! pplmethod_vectorInsert - Implement the insert(n,x) method of vectors, which inserts the object x into a vector at
@@ -1624,8 +1669,8 @@ static void pplmethod_vectorList(ppl_context *c, pplObj *in, const int nArgs, in
     }
 }
 
-//! pplmethod_vectorMap - Implement the map(f) method of vectors, which takes a pointer to a function of one argument,
-//! f(a). It calls the function for every element of the vector, and returns a vector of the results
+//! pplmethod_vectorMap_slave - Do the work of the map(f) method of vectors, which takes a pointer to a function of one
+//! argument, f(a). It calls the function for every element of the vector, and returns a vector of the results
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -1635,7 +1680,8 @@ static void pplmethod_vectorList(ppl_context *c, pplObj *in, const int nArgs, in
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_vectorMap(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
+static void pplmethod_vectorMap_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                      char *errText) {
     // st is the vector on which the method was called
     const char *FunctionDescription = "map(f)";
     pplObj *st = in[-1].self_this;
@@ -1743,6 +1789,21 @@ static void pplmethod_vectorMap(ppl_context *c, pplObj *in, const int nArgs, int
     return;
 }
 
+//! pplmethod_vectorMap - Implement the map(f) method of vectors, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_vectorMap(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                char *errText) {
+    callMethodOnCopy(&pplmethod_vectorMap_slave, c, in, nArgs, status, errType, errText);
+}
+
 //! pplmethod_vectorNorm - Implement the norm() method of vectors, which returns the norm (quadrature sum) of a vector's
 //! elements
 //! \param [in] c - The Pyxplot context
@@ -1762,9 +1823,9 @@ static void pplmethod_vectorNorm(ppl_context *c, pplObj *in, const int nArgs, in
     ppl_unitsDimCpy(&OUTPUT, st);
 }
 
-//! pplmethod_vectorReduce - Implement the reduce(f) method of vectors, which takes a pointer to a function of two
-//! arguments. It first calls f(a,b) on the first two elements of the vector, and then continues through the vector
-//! calling f(a,b) on the result and the next item in the vector. The final result is returned
+//! pplmethod_vectorReduce_slave - Do the work of the reduce(f) method of vectors, which takes a pointer to a function
+//! of two arguments. It first calls f(a,b) on the first two elements of the vector, and then continues through the
+//! vector calling f(a,b) on the result and the next item in the vector. The final result is returned
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -1774,8 +1835,8 @@ static void pplmethod_vectorNorm(ppl_context *c, pplObj *in, const int nArgs, in
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_vectorReduce(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
-                                   char *errText) {
+static void pplmethod_vectorReduce_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                         char *errText) {
     const char *FunctionDescription = "reduce(f)";
     const int stkLevelOld = c->stackPtr;
     pplExpr dummy;
@@ -1861,6 +1922,21 @@ static void pplmethod_vectorReduce(ppl_context *c, pplObj *in, const int nArgs, 
     pplObjCpy(&OUTPUT, &val, 0, 0, 1);
     ppl_garbageObject(&val);
     return;
+}
+
+//! pplmethod_vectorReduce - Implement the reduce(f) method of vectors, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_vectorReduce(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                   char *errText) {
+    callMethodOnCopy(&pplmethod_vectorReduce_slave, c, in, nArgs, status, errType, errText);
 }
 
 //! pplmethod_vectorReverse - Implement the reverse() method of vectors, which reverses the order of the elements of a
@@ -2007,9 +2083,9 @@ static void pplmethod_listExtend(ppl_context *c, pplObj *in, const int nArgs, in
     pplObjCpy(&OUTPUT, st, 0, 0, 1);
 }
 
-//! pplmethod_listFilter - Implement the filter(f) method of lists, which takes a pointer to a function of one argument,
-//! f(a). It calls the function for every element of the list, and returns a new list of those elements for which f(a)
-//! tests true
+//! pplmethod_listFilter_slave - Do the work of the filter(f) method of lists, which takes a pointer to a function of
+//! one argument, f(a). It calls the function for every element of the list, and returns a new list of those elements
+//! for which f(a) tests true
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -2019,8 +2095,8 @@ static void pplmethod_listExtend(ppl_context *c, pplObj *in, const int nArgs, in
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_listFilter(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
-                                 char *errText) {
+static void pplmethod_listFilter_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                       char *errText) {
     const char *FunctionDescription = "filter(f)";
     pplObj *st = in[-1].self_this;
     list *l = (list *) st->auxil;
@@ -2100,6 +2176,21 @@ static void pplmethod_listFilter(ppl_context *c, pplObj *in, const int nArgs, in
 
     // Done
     return;
+}
+
+//! pplmethod_listFilter - Implement the filter(f) method of lists, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_listFilter(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                 char *errText) {
+    callMethodOnCopy(&pplmethod_listFilter_slave, c, in, nArgs, status, errType, errText);
 }
 
 //! pplmethod_listIndex - Implement the index(x) method of lists, which returns the index of the first element of a list
@@ -2197,8 +2288,8 @@ static void pplmethod_listLen(ppl_context *c, pplObj *in, const int nArgs, int *
     pplObjNum(&OUTPUT, 0, l->length, 0);
 }
 
-//! pplmethod_listMap - Implement the map(f) method of lists, which takes a pointer to a function of one argument, f(a).
-//! It calls the function for every element of the list, and returns a list of the results
+//! pplmethod_listMap_slave - Do the work of the map(f) method of lists, which takes a pointer to a function of one
+//! argument, f(a). It calls the function for every element of the list, and returns a list of the results
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -2208,7 +2299,8 @@ static void pplmethod_listLen(ppl_context *c, pplObj *in, const int nArgs, int *
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_listMap(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType, char *errText) {
+static void pplmethod_listMap_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                    char *errText) {
     // st is the list on which the method was called
     const char *FunctionDescription = "map(f)";
     pplObj *st = in[-1].self_this;
@@ -2286,6 +2378,21 @@ static void pplmethod_listMap(ppl_context *c, pplObj *in, const int nArgs, int *
 
     // Done
     return;
+}
+
+//! pplmethod_listMap - Implement the map(f) method of lists, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_listMap(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                              char *errText) {
+    callMethodOnCopy(&pplmethod_listMap_slave, c, in, nArgs, status, errType, errText);
 }
 
 //! pplmethod_listMax - Implement the max() method of lists, which returns the highest-valued item in a list
@@ -2385,9 +2492,9 @@ static void pplmethod_listPop(ppl_context *c, pplObj *in, const int nArgs, int *
     ppl_garbageObject(obj);
 }
 
-//! pplmethod_listReduce - Implement the reduce(f) method of lists, which takes a pointer to a function of two
-//! arguments. It first calls f(a,b) on the first two elements of the list, and then continues through the list calling
-//! f(a,b) on the result and the next item in the list. The final result is returned
+//! pplmethod_listReduce_slave - Do the work of the reduce(f) method of lists, which takes a pointer to a function of
+//! two arguments. It first calls f(a,b) on the first two elements of the list, and then continues through the list
+//! calling f(a,b) on the result and the next item in the list. The final result is returned
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
 //! <self_this> member points to the object the method was called on. The return value is written into
@@ -2397,8 +2504,8 @@ static void pplmethod_listPop(ppl_context *c, pplObj *in, const int nArgs, int *
 //! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
 //! \param [out] errText - Character buffer into which to write an error message, if an error occurred
 
-static void pplmethod_listReduce(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
-                                 char *errText) {
+static void pplmethod_listReduce_slave(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                       char *errText) {
     const char *FunctionDescription = "reduce(f)";
     const int stkLevelOld = c->stackPtr;
     pplExpr dummy;
@@ -2485,6 +2592,21 @@ static void pplmethod_listReduce(ppl_context *c, pplObj *in, const int nArgs, in
     return;
 }
 
+//! pplmethod_listReduce - Implement the reduce(f) method of lists, working on a copy in case f changes the original
+//! \param [in] c - The Pyxplot context
+//! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
+//! <self_this> member points to the object the method was called on. The return value is written into
+//! in[-1] (OUTPUT).
+//! \param [in] nArgs - The number of arguments passed to the method
+//! \param [out] status - Set to one if an error occurred
+//! \param [out] errType - Set to the type of error, one of the ERR_* constants, if an error occurred
+//! \param [out] errText - Character buffer into which to write an error message, if an error occurred
+
+static void pplmethod_listReduce(ppl_context *c, pplObj *in, const int nArgs, int *status, int *errType,
+                                 char *errText) {
+    callMethodOnCopy(&pplmethod_listReduce_slave, c, in, nArgs, status, errType, errText);
+}
+
 //! pplmethod_listReverse - Implement the reverse() method of lists, which reverses the order of the members of a list
 //! \param [in] c - The Pyxplot context
 //! \param [in|out] in - Array of the arguments passed to the method. in[-1] is the method object itself, whose
@@ -2561,6 +2683,21 @@ static void pplmethod_listSort(ppl_context *c, pplObj *in, const int nArgs, int 
 static pplObj *pplmethod_listSortOnCustom_fn = NULL;
 static ppl_context *pplmethod_listSortOnCustom_context = NULL;
 static int pplmethod_listSortOnCustom_errFlag = 0;
+
+//! sortOnItem - An item of a list which is being sorted by the sortOn(f) method. The copy must come first, since the
+//! comparison function reads each sortOnItem as if it were a pointer to an object.
+typedef struct sortOnItem {
+    pplObj *copy; // A copy of the item, which is passed to the user's comparison function
+    pplObj *original; // The item itself, as stored in the list
+    long position; // The original position of the item in the list
+} sortOnItem;
+
+//! sortOnItemFree - Free the copy of an item of a list which was made to sort it
+//! \param [in] item - The item
+
+static void sortOnItemFree(sortOnItem *item) {
+    ppl_garbageObject(item->copy);
+}
 
 //! pplmethod_listSortOnCustom_slave - Comparison function for qsort(), used by the sortOn() method of lists. It calls
 //! the user-supplied comparison function stored in <pplmethod_listSortOnCustom_fn>. If an error occurs, it sets
@@ -2672,40 +2809,78 @@ static void pplmethod_listSortOnCustom(ppl_context *c, pplObj *in, const int nAr
     }
     pplObjCpy(&OUTPUT, st, 0, 0, 1);
     if (n < 2) return;
-    pplObj **items = (pplObj **) malloc(n * sizeof(pplObj *));
+
+    // Sort copies of the items, in case the user's function removes any from the list
+    sortOnItem *items = (sortOnItem *) malloc(n * sizeof(sortOnItem));
     // Failure to allocate memory is reported as an error
     if (items == NULL) {
         ppl_funcError(status, errType, errText, ERR_MEMORY, "%s", "Out of memory.");
         return;
     }
     long i = 0;
-    // Copy the pointers to the items into the array
+    // Copy the items into the array, and remember where each came from
     while (li != NULL) {
-        items[i++] = (pplObj *) li->data;
+        items[i].original = (pplObj *) li->data;
+        items[i].position = i;
+        items[i].copy = pplObjCpy(NULL, items[i].original, 0, 1, 1);
+        // Failure to allocate memory is reported as an error
+        if (items[i].copy == NULL) {
+            for (long j = 0; j < i; j++) sortOnItemFree(&items[j]);
+            free(items);
+            ppl_funcError(status, errType, errText, ERR_MEMORY, "%s", "Out of memory.");
+            return;
+        }
+        i++;
         ppl_listIterate(&li);
     }
     pplmethod_listSortOnCustom_fn = &in[0];
     pplmethod_listSortOnCustom_errFlag = 0;
     pplmethod_listSortOnCustom_context = c;
-    qsort(items, n, sizeof(pplObj *), pplmethod_listSortOnCustom_slave);
+    qsort(items, n, sizeof(sortOnItem), pplmethod_listSortOnCustom_slave);
     const int fail = pplmethod_listSortOnCustom_errFlag;
     pplmethod_listSortOnCustom_fn = NULL;
     pplmethod_listSortOnCustom_errFlag = 0;
     pplmethod_listSortOnCustom_context = NULL;
+
+    // Check whether the user's function changed the list, in which case the sorted items cannot be put back into it
+    int changed = (l->length != n);
+    if (!changed) {
+        // The items which the list held before it was sorted, in their original order
+        pplObj **before = (pplObj **) malloc(n * sizeof(pplObj *));
+        if (before == NULL) changed = 1;
+        else {
+            for (i = 0; i < n; i++) before[items[i].position] = items[i].original;
+            // Compare them with those it holds now
+            li = ppl_listIterateInit(l);
+            for (i = 0; li != NULL; i++) {
+                if (li->data != (void *) before[i]) changed = 1;
+                ppl_listIterate(&li);
+            }
+            free(before);
+        }
+    }
+
+    // Copy the sorted pointers back into the list
+    if ((!fail) && (!changed)) {
+        li = ppl_listIterateInit(l);
+        for (i = 0; li != NULL; i++) {
+            li->data = (void *) items[i].original;
+            ppl_listIterate(&li);
+        }
+    }
+
+    // Free the copies of the items
+    for (i = 0; i < n; i++) sortOnItemFree(&items[i]);
+    free(items);
+    items = NULL;
+
     // The user's comparison function failed
     if (fail) {
         ppl_funcError(status, errType, errText, ERR_GENERIC, "%s", "Failure of user-supplied comparison function.");
-        return;
+    } else if (changed) {
+        ppl_funcError(status, errType, errText, ERR_GENERIC, "%s",
+                      "The list was changed by the comparison function which was being used to sort it.");
     }
-    li = ppl_listIterateInit(l);
-    i = 0;
-    // Copy the sorted pointers back into the list
-    while (li != NULL) {
-        li->data = (void *) items[i++];
-        ppl_listIterate(&li);
-    }
-    free(items);
-    items = NULL;
 }
 
 //! pplmethod_listSortOnElement - Implement the sortOnElement(n) method of lists, which sorts a list of lists on the nth
@@ -3633,8 +3808,8 @@ static void pplmethod_fileRead(ppl_context *c, pplObj *in, const int nArgs, int 
         return;
     }
     char *new = (char *) malloc(chunk + 4);
-    // Read chunks until the end of the file
-    while (!feof(f->file)) {
+    // Read chunks until the end of the file. If we are already there, the first attempt returns an empty string.
+    while (1) {
         // Failure to allocate memory: free the buffer, and report an error
         if (new == NULL) {
             // Free the buffer
@@ -3736,7 +3911,7 @@ static void pplmethod_fileReadlines(ppl_context *c, pplObj *in, const int nArgs,
     }
     list *l = (list *) v.auxil;
     // Read each line in turn with the readline() method, and add it to the list
-    while (!feof(f->file)) {
+    while ((!feof(f->file)) && (!ferror(f->file))) {
         in[-1].self_this = st;
         pplmethod_fileReadline(c, in, 0, status, errType, errText);
         // On error, discard the list of lines
@@ -3747,6 +3922,13 @@ static void pplmethod_fileReadlines(ppl_context *c, pplObj *in, const int nArgs,
         OUTPUT.amMalloced = 1;
         ppl_listAppendCpy(l, &OUTPUT, sizeof(pplObj));
         pplObjZom(&OUTPUT, 0);
+    }
+    // Report a file which could not be read, e.g. because it was opened for writing
+    if (ferror(f->file)) {
+        clearerr(f->file);
+        ppl_garbageObject(&v);
+        ppl_funcError(status, errType, errText, ERR_FILE, "Could not read from file.");
+        return;
     }
     memcpy(&OUTPUT, &v, sizeof(pplObj));
 }

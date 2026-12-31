@@ -1,0 +1,24 @@
+
+Overflow error:
+
+In piped input, line 3, position 6 below:
+ print 3*unit(m)**nan
+In piped input, line 3, position 9 below:
+
+ 3*unit(m)**nan
+         /|\
+          |
+Overflow of physical dimensions of argument.
+
+
+Overflow error:
+
+In piped input, line 4, position 6 below:
+ print 3*unit(m**nan)
+In piped input, line 4, position 1 below:
+
+ 3*unit(m**nan)
+ /|\
+  |
+Overflow of physical dimensions of argument.
+

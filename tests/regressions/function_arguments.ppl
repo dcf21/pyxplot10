@@ -1,0 +1,13 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, each of these gave a wrong answer, a spurious error, or made Pyxplot crash
+print [mod(-7,3), mod(7,-3), mod(-7,-3), mod(7,3)]
+print mod(1e30,3)
+print mod(-1e30,3)
+print random.chisq(-1)
+print random.tdist(0)
+print random.poisson(-1)
+print random.poisson(1e30)
+print random.poisson(nan)
+print [finite(random.chisq(2)), finite(random.tdist(2)), random.poisson(0)]
+z = ast.Lcdm_z(-1e6*unit(Gyr), 70*unit(km/s/Mpc), 0.27, 0.73)
+print "Pyxplot is still running"

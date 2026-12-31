@@ -1,0 +1,7 @@
+# Before Pyxplot 0.10.0, texify() read beyond the end of the list of tokens when an expression ended with a quantity with
+# units, though this only had visible effects when memory was being checked, e.g. by AddressSanitizer
+print texify("sin(3*unit(rad))")
+print texify("a+b*c-d")
+print texify("3*unit(m)**2/(4*unit(s))")
+print texify("(a+b)*(c+d)**2")
+print texify("a?b:c+d")

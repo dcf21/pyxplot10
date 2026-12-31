@@ -1,0 +1,24 @@
+
+Error:
+
+In piped input, line 27, position 8 below:
+
+ l.sortOn(f)
+        /|\
+         |
+The list was changed by the comparison function which was being used to sort it.
+
+
+Type error:
+
+In piped input, line 39, position 6 below:
+ print l.sortOn(f)
+In piped input, line 39, position 8 below:
+ l.sortOn(f)
+In <dummy>, line 0, position 0 below:
+
+ <sortOn(f) method>
+/|\
+ |
+The sortOn(f) function requires a comparison function that returns a number. Supplied function returned an object of type <string>.
+

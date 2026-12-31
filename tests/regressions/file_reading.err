@@ -1,0 +1,12 @@
+
+File error:
+
+In piped input, line 12, position 6 below:
+ print f.readlines()
+In piped input, line 12, position 11 below:
+
+ f.readlines()
+           /|\
+            |
+Could not read from file.
+

@@ -186,7 +186,7 @@ void ppl_dollarOp_fetchColByName(ppl_context *c, const pplExpr *inExpr, const in
     for (int i = 0; i < c->dollarStat.NcolHeads; i++)
         // Found the column with this heading; fetch it by number
         if (strcmp(colName, c->dollarStat.colHeads[i]) == 0) {
-            ppl_dollarOp_fetchColByNum(c, inExpr, inExprCharPos, i);
+            ppl_dollarOp_fetchColByNum(c, inExpr, inExprCharPos, i + 1); // Columns are numbered from one
             return;
         }
     ppl_snprintfTrunc(c->dollarStat.warntxt, sizeof(c->dollarStat.warntxt),

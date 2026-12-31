@@ -228,8 +228,8 @@ void ppl_uaPow(ppl_context *c, const pplObj *a, const pplObj *b, pplObj *o, int 
     for (int i = 0; i < UNITS_MAX_BASEUNITS; i++) {
         o->exponent[i] = a->exponent[i] * exponent;
         if (ppl_dblEqual(o->exponent[i], 0) == 0) DimLess = 0;
-        // Exponents this large are an overflow
-        if (fabs(o->exponent[i]) > 20000) {
+        // Exponents this large, or which are not a number, are an overflow
+        if (!(fabs(o->exponent[i]) <= 20000)) {
             // Errors switched off: return NaN
             if (c->set->term_current.ExplicitErrors == SW_ONOFF_OFF) {
                 pplObjNum(o, o->amMalloced, GSL_NAN, 0.0);
@@ -340,8 +340,8 @@ void ppl_uaMul(ppl_context *c, const pplObj *a, const pplObj *b, pplObj *o, int 
     for (int i = 0; i < UNITS_MAX_BASEUNITS; i++) {
         o->exponent[i] = a->exponent[i] + b->exponent[i];
         if (ppl_dblEqual(o->exponent[i], 0) == 0) DimLess = 0;
-        // Exponents this large are an overflow
-        if (fabs(o->exponent[i]) > 20000) {
+        // Exponents this large, or which are not a number, are an overflow
+        if (!(fabs(o->exponent[i]) <= 20000)) {
             // Errors switched off: return NaN
             if (c->set->term_current.ExplicitErrors == SW_ONOFF_OFF) {
                 pplObjNum(o, o->amMalloced, GSL_NAN, 0.0);
@@ -485,8 +485,8 @@ void ppl_uaDiv(ppl_context *c, const pplObj *a, const pplObj *b, pplObj *o, int 
     for (int i = 0; i < UNITS_MAX_BASEUNITS; i++) {
         o->exponent[i] = a->exponent[i] - b->exponent[i];
         if (ppl_dblEqual(o->exponent[i], 0) == 0) DimLess = 0;
-        // Exponents this large are an overflow
-        if (fabs(o->exponent[i]) > 20000) {
+        // Exponents this large, or which are not a number, are an overflow
+        if (!(fabs(o->exponent[i]) <= 20000)) {
             // Errors switched off: return NaN
             if (c->set->term_current.ExplicitErrors == SW_ONOFF_OFF) {
                 pplObjNum(o, o->amMalloced, GSL_NAN, 0.0);

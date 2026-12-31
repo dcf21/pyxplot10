@@ -155,7 +155,7 @@ void fastmalloc_close() {
 //! \param [in] size - The number of bytes to allocate
 //! \return Pointer to the allocated memory, or NULL on failure
 
-void *fastmalloc(int context, int size) {
+void *fastmalloc(int context, long size) {
     // ptr is a newly-malloced block, if one is needed; out is the memory returned to the caller
     void *ptr, *out;
 
@@ -182,7 +182,7 @@ void *fastmalloc(int context, int size) {
             // Log the creation of the block
             if (MEMDEBUG1) {
                 ppl_snprintfTrunc(temp_merr_string, sizeof(temp_merr_string),
-                                  "Fastmalloc creating block of size %d bytes at memory level %d.", size, context);
+                                  "Fastmalloc creating block of size %ld bytes at memory level %d.", size, context);
                 (*mem_log)(errcontext, temp_merr_string);
             }
             // Allocate the block
@@ -404,7 +404,7 @@ void ppl_memAlloc_Free(int context) {
 //! \param [in] size - The number of bytes to allocate
 //! \return Pointer to the allocated memory, or NULL on failure
 
-void *ppl_memAlloc(int size) {
+void *ppl_memAlloc(long size) {
 
     // Check that there is a valid current context
     if ((ppl_memAlloc_mem_context < 0) || (ppl_memAlloc_mem_context >= PPL_MAX_CONTEXTS)) {
@@ -416,7 +416,7 @@ void *ppl_memAlloc(int size) {
 
     // Log the allocation
     if (MEMDEBUG2) {
-        ppl_snprintfTrunc(temp_merr_string, sizeof(temp_merr_string), "Request to malloc %d bytes at memory level %d.",
+        ppl_snprintfTrunc(temp_merr_string, sizeof(temp_merr_string), "Request to malloc %ld bytes at memory level %d.",
                           size, ppl_memAlloc_mem_context);
         (*mem_log)(errcontext, temp_merr_string);
     }
@@ -435,7 +435,7 @@ void *ppl_memAlloc(int size) {
 //! \param [in] context - The allocation context in which to allocate the memory
 //! \return Pointer to the allocated memory, or NULL on failure
 
-void *ppl_memAlloc_incontext(int size, int context) {
+void *ppl_memAlloc_incontext(long size, int context) {
 
     // Check that the context number is valid
     if ((context < 0) || (context >= PPL_MAX_CONTEXTS)) {
@@ -447,7 +447,7 @@ void *ppl_memAlloc_incontext(int size, int context) {
 
     // Log the allocation
     if (MEMDEBUG2) {
-        ppl_snprintfTrunc(temp_merr_string, sizeof(temp_merr_string), "Request to malloc %d bytes at memory level %d.",
+        ppl_snprintfTrunc(temp_merr_string, sizeof(temp_merr_string), "Request to malloc %ld bytes at memory level %d.",
                           size, context);
         (*mem_log)(errcontext, temp_merr_string);
     }

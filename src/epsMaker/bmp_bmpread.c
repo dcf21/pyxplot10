@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 
 #include "coreUtils/memAlloc.h"
 #include "stringTools/asciidouble.h"
@@ -39,6 +40,14 @@
 
 #include "epsMaker/bmp_image.h"
 #include "epsMaker/bmp_bmpread.h"
+
+//! readInt32 - Read a 32-bit little-endian integer from the header of a bitmap image
+//! \param [in] in - The four bytes of the integer
+//! \return The integer
+
+static unsigned readInt32(const unsigned char *in) {
+    return in[0] | ((unsigned) in[1] << 8) | ((unsigned) in[2] << 16) | ((unsigned) in[3] << 24);
+}
 
 //! ppl_bmp_bmpread - Read a Windows bitmap (BMP) image file. On failure, an error is reported and <image->data> is set
 //! to NULL.
@@ -53,6 +62,9 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     unsigned width, height, depth;
     unsigned long size;
     int os2;
+
+    // The image has no data until it has been read successfully
+    image->data = image->palette = image->trans = NULL;
 
     // Log progress in debugging mode
     if (DEBUG) ppl_log(ec, "Beginning to decode BMP image file");
@@ -74,7 +86,7 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     }
 
     // The offset of the pixel data from the start of the file
-    unsigned long offset = buff[7] + (buff[8] << 8) + (buff[9] << 16) + (buff[10] << 24);
+    unsigned long offset = readInt32(buff + 7);
 
     // Read info header
     if (fread(buff, 12, 1, in) != 1) {
@@ -122,8 +134,8 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
         }
 
         // Read the size of the image
-        width = buff[4] + ((unsigned) buff[5] << 8) + ((unsigned) buff[6] << 16) + ((unsigned) buff[7] << 24);
-        height = buff[8] + ((unsigned) buff[9] << 8) + ((unsigned) buff[10] << 16) + ((unsigned) buff[11] << 24);
+        width = readInt32(buff + 4);
+        height = readInt32(buff + 8);
 
         // There must be one color plane
         if ((buff[12] != 1) || (buff[13]) || (buff[15])) {
@@ -134,13 +146,11 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
         // The depth, compression type and size of the pixel data
         depth = buff[14];
         encode = buff[16];
-        size = buff[20] + (((int) (buff[21])) << 8) + (((int) (buff[22])) << 16) + (((int) (buff[23])) << 24);
+        size = readInt32(buff + 20);
 
         // The resolution, converted from pixels per metre to dots per inch
-        image->XDPI = 0.0254 *
-                (buff[24] + (((int) (buff[25])) << 8) + (((int) (buff[26])) << 16) + (((int) (buff[27])) << 24));
-        image->YDPI = 0.0254 *
-                (buff[28] + (((int) (buff[29])) << 8) + (((int) (buff[30])) << 16) + (((int) (buff[31])) << 24));
+        image->XDPI = 0.0254 * (int) readInt32(buff + 24);
+        image->YDPI = 0.0254 * (int) readInt32(buff + 28);
         if (image->XDPI < 1) image->XDPI = 180; // Sensible default resolution in case of zero input
         if (image->YDPI < 1) image->YDPI = 180;
     }
@@ -149,6 +159,18 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     if (DEBUG) {
         ppl_snprintfTrunc(msg, sizeof(msg), "Size %dx%d depth %d bits", width, height, depth);
         ppl_log(ec, msg);
+    }
+
+    // Check the size of the image. A negative height means that the rows are stored in order from the top down.
+    if ((!os2) && ((int) height < 0)) {
+        ppl_error(ec, ERR_FILE, -1, -1, "Bitmap images whose rows are stored from the top down are not supported");
+        return;
+    }
+    // Images must have at least one pixel, and fewer than 2^31 bytes of data when they are converted to 24-bit RGB
+    if ((width < 1) || (height < 1) || ((double) width * height * 3 > INT_MAX)) {
+        ppl_snprintfTrunc(msg, sizeof(msg), "This bitmap file has an impossible size of %u x %u pixels", width, height);
+        ppl_error(ec, ERR_FILE, -1, -1, msg);
+        return;
     }
 
     // Only RLE8 for 8-bit images, RLE4 for 4-bit images, and bit fields for 16-bit images are supported
@@ -174,11 +196,11 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
     if (depth <= 8) // We have a palette to read
     {
         int ncols = 0;
-        if (!os2) ncols = buff[32] + (buff[33] << 8) + (buff[34] << 16) + (buff[35] << 24);
+        if (!os2) ncols = (int) readInt32(buff + 32);
         if (!ncols) ncols = 1 << depth;
 
         // The palette cannot be longer than the depth allows
-        if (ncols > (1 << depth)) {
+        if ((ncols < 0) || (ncols > (1 << depth))) {
             ppl_snprintfTrunc(
                     msg, sizeof(msg),
                     "Bitmap image has a palette length of %d, which is not possible with a colour depth of %d", ncols,
@@ -235,7 +257,12 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
             ppl_snprintfTrunc(msg, sizeof(msg), "%ld bytes of extra data", offset - off2);
             ppl_log(ec, msg);
         }
-        for (; off2 < offset; off2++) fgetc(in);
+        // Skip over it, giving up if the file ends first
+        for (; off2 < offset; off2++)
+            if (fgetc(in) == EOF) {
+                ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
+                return;
+            }
     }
 
     // Record the size of the image
@@ -266,6 +293,7 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
             // Read the row
             if (fread(image->data + (height - i) * dw, dw, 1, in) != 1) {
                 ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
+                image->data = NULL;
                 return;
             }
             // Skip the padding at the end of the row
@@ -273,6 +301,7 @@ void ppl_bmp_bmpread(pplerr_context *ec, FILE *in, bitmap_data *image) {
                 // Read the padding
                 if (fread(buff, 4 - (dw & 3), 1, in) != 1) {
                     ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
+                    image->data = NULL;
                     return;
                 }
             } // Lines are dword aligned
@@ -388,6 +417,7 @@ void ppl_bmp_bmp16read(pplerr_context *ec, FILE *in, const unsigned char *header
             ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
             free(rowptr);
             rowptr = NULL;
+            image->data = NULL;
             return;
         }
         unsigned char *ptr = image->data + (height - i) * 3 * width;
@@ -412,6 +442,7 @@ void ppl_bmp_bmp16read(pplerr_context *ec, FILE *in, const unsigned char *header
                 ppl_error(ec, ERR_FILE, -1, -1, "This bitmap file appears to be corrupted");
                 free(rowptr);
                 rowptr = NULL;
+                image->data = NULL;
                 return;
             }
         } // rows are dword aligned

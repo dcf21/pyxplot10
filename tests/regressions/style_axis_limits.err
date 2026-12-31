@@ -1,0 +1,23 @@
+piped input:7: Error: plot style numbers must be in the range 0-127
+piped input:8: Error: plot style numbers must be in the range 0-127
+
+Syntax error:
+
+In piped input, line 10, position 4 below:
+
+ set x128 label "Too many axes"
+    /|\
+     |
+Unrecognised set option 'x'.
+
+
+Syntax error:
+
+In piped input, line 11, position 20 below:
+
+At this point, was expecting an axis name (axis_2).
+                     |
+                    \|/
+ plot [0:1] x axes x1y500
+
+piped input:14: Error: Iteration depth exceeded whilst substituting plot styles. Infinite plot style loop suspected.

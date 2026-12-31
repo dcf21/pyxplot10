@@ -1,0 +1,96 @@
+
+Numerical error:
+
+In piped input, line 4, position 6 below:
+ print mod(1e30,3)
+In piped input, line 4, position 3 below:
+
+ mod(1e30,3)
+   /|\
+    |
+Loss of accuracy in the function mod(x,y); the remainder of this division is lost in floating-point rounding.
+
+
+Numerical error:
+
+In piped input, line 5, position 6 below:
+ print mod(-1e30,3)
+In piped input, line 5, position 3 below:
+
+ mod(-1e30,3)
+   /|\
+    |
+Loss of accuracy in the function mod(x,y); the remainder of this division is lost in floating-point rounding.
+
+
+Range error:
+
+In piped input, line 6, position 6 below:
+ print random.chisq(-1)
+In piped input, line 6, position 12 below:
+
+ random.chisq(-1)
+            /|\
+             |
+The chisq(nu) function requires nu > 0.
+
+
+Range error:
+
+In piped input, line 7, position 6 below:
+ print random.tdist(0)
+In piped input, line 7, position 12 below:
+
+ random.tdist(0)
+            /|\
+             |
+The tdist(nu) function requires nu > 0.
+
+
+Range error:
+
+In piped input, line 8, position 6 below:
+ print random.poisson(-1)
+In piped input, line 8, position 14 below:
+
+ random.poisson(-1)
+              /|\
+               |
+The poisson(n) function requires a mean in the range 0 <= n < 2147483647.
+
+
+Range error:
+
+In piped input, line 9, position 6 below:
+ print random.poisson(1e30)
+In piped input, line 9, position 14 below:
+
+ random.poisson(1e30)
+              /|\
+               |
+The poisson(n) function requires a mean in the range 0 <= n < 2147483647.
+
+
+Type error:
+
+In piped input, line 10, position 6 below:
+ print random.poisson(nan)
+In piped input, line 10, position 14 below:
+
+ random.poisson(nan)
+              /|\
+               |
+Function requires finite arguments; argument 1 is not finite.
+
+
+Range error:
+
+In piped input, line 12, position 4 below:
+ z = ast.Lcdm_z(-1e6*unit(Gyr), 70*unit(km/s/Mpc), 0.27, 0.73)
+In piped input, line 12, position 10 below:
+
+ ast.Lcdm_z(-1e6*unit(Gyr), 70*unit(km/s/Mpc), 0.27, 0.73)
+          /|\
+           |
+The function Lcdm_z(t,H0,w_m,w_l) is not defined at the requested point in parameter space.
+

@@ -93,7 +93,7 @@ void eps_pie_ReadAccessibleData(EPSComm *x) {
         *(x->status) = 1;
         return;
     }
-    memcpy(UsingList, pd->UsingList, NUsing * sizeof(pplExpr *));
+    if (NUsing > 0) memcpy(UsingList, pd->UsingList, NUsing * sizeof(pplExpr *)); // UsingList may be NULL
 
     // Malloc pointer to data table where data to be plotted will be stored
     x->current->plotdata = (dataTable **) ppl_memAlloc(1 * sizeof(dataTable *));

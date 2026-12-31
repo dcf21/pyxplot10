@@ -36,8 +36,8 @@ int ppl_memAlloc_GetMemContext();
 void ppl_memAlloc_FreeAll(int context);
 void ppl_memAlloc_Free(int context);
 
-void *ppl_memAlloc(int size);
-void *ppl_memAlloc_incontext(int size, int context);
+void *ppl_memAlloc(long size);
+void *ppl_memAlloc_incontext(long size, int context);
 
 // Allocate memory in 128kb blocks (131072 bytes)
 #define FM_BLOCKSIZE 131072

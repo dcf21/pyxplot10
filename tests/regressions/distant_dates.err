@@ -1,0 +1,12 @@
+
+Range error:
+
+In piped input, line 7, position 6 below:
+ print time.fromUnix(1e17).toHour()
+In piped input, line 7, position 26 below:
+
+ time.fromUnix(1e17).toHour()
+                          /|\
+                           |
+Supplied unix time is too big.
+

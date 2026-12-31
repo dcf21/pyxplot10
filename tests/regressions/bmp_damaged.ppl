@@ -1,0 +1,9 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, BMP images whose headers held impossible sizes made Pyxplot crash or read uninitialised memory
+interpolate 2d bmp_r red() "damaged_width.bmp"
+interpolate 2d bmp_r red() "damaged_height.bmp"
+interpolate 2d bmp_r red() "damaged_rle.bmp"
+interpolate 2d bmp_r red() "damaged_palette.bmp"
+interpolate 2d bmp_r red() "damaged_offset.bmp"
+interpolate 2d bmp_r red() "damaged_truncated.bmp"
+print "Pyxplot is still running"

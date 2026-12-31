@@ -976,6 +976,12 @@ void ppl_calendarTimezoneOffset(const ppl_context *ct, double unixTime, char *tz
     for (int i = 0; i < 2; i++) {
         time_t in = (time_t) (unixTime - out);
         t = localtime(&in);
+        // Times too distant to be represented are taken to be in UTC
+        if (t == NULL) {
+            if (offset != NULL) *offset = 0;
+            if (tzNameOut != NULL) strcpy(tzNameOut, "UTC");
+            return;
+        }
         out = (int) t->tm_gmtoff;
     }
     if (offset != NULL) *offset = out;

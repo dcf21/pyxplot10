@@ -466,7 +466,7 @@ void ppldata_UsingConvert(ppl_context *c, pplExpr *input, char **columns_str, pp
     } else {
         for (i = 0; i < NcolHeads; i++)
             // A using item which names a column heading selects that column
-            if (strcmp(colHeads[i], input->ascii) == 0) {
+            if (((int) strlen(colHeads[i]) == l + 1) && (strncmp(colHeads[i], input->ascii, l + 1) == 0)) {
                 dbl = i + 1.01;
                 namedColumn = 1;
                 break;
@@ -2647,6 +2647,14 @@ void ppldata_fromCmd(ppl_context *c, dataTable **out, const parserLine *pl, cons
             }
         if ((!hadNonNullUsingItem) && (Nusing == 1))
             Nusing = 0; // If we've only had one using item, and it was blank, this is a parser abberation
+        // Otherwise, none of the using items may be blank
+        for (int i = 0; i < Nusing; i++)
+            if (usingExprs[i] == NULL) {
+                *status = 1;
+                ppl_snprintfTrunc(errtext, PPL_MSG_LENGTH, "Item %d in the using list is blank.", i + 1);
+                if (DEBUG) ppl_log(&c->errcontext, errtext);
+                return;
+            }
         if ((Nusing == 0) && (Ncols >= 0)) // If no using items were specified, generate an auto-generated list
         {
             autoUsingList = 1;

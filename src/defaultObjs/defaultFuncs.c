@@ -2559,7 +2559,7 @@ void pplfunc_mod(ppl_context *c, pplObj *in, const int nArgs, int *status, int *
     const char *FunctionDescription = "mod(x,y)";
     pplFuncCall call = {c, in, status, errType, errText, FunctionDescription};
     // If x is so much larger than y that x/y cannot be represented exactly, the remainder would be meaningless
-    if (in[0].real * ppl_machineEpsilon * 10 > in[1].real) {
+    if (fabs(in[0].real) * ppl_machineEpsilon * 10 > fabs(in[1].real)) {
         // Report an error, or return NaN if errors are switched off
         if (c->set->term_current.ExplicitErrors == SW_ONOFF_ON) {
             ppl_funcError(status, errType, errText, ERR_NUMERICAL,

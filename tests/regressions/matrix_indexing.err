@@ -1,0 +1,58 @@
+
+Range error:
+
+In piped input, line 9, position 6 below:
+ print m[2]
+In piped input, line 9, position 1 below:
+
+ m[2]
+ /|\
+  |
+Matrix index out of range.
+
+
+Range error:
+
+In piped input, line 10, position 6 below:
+ print m[0][3]
+In piped input, line 10, position 4 below:
+
+ m[0][3]
+    /|\
+     |
+Vector index out of range.
+
+
+Range error:
+
+In piped input, line 15, position 6 below:
+ print n[0][2]
+In piped input, line 15, position 4 below:
+
+ n[0][2]
+    /|\
+     |
+Vector index out of range.
+
+
+Range error:
+
+In piped input, line 16, position 6 below:
+ print n[3]
+In piped input, line 16, position 1 below:
+
+ n[3]
+ /|\
+  |
+Matrix index out of range.
+
+
+Type error:
+
+In piped input, line 20, position 5 below:
+
+ m[1] = vector(7,8,9)
+     /|\
+      |
+Cannot assign to a whole row of a matrix; assign to its elements individually.
+

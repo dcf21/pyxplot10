@@ -125,6 +125,11 @@ void pplfunc_frandomcs(ppl_context *c, pplObj *in, const int nArgs, int *status,
         rndgen = gsl_rng_alloc(gsl_rng_default);
         gsl_rng_set(rndgen, 0);
     }
+    // The number of degrees of freedom must be positive
+    if (!(in[0].real > 0)) {
+        ppl_funcError(status, errType, errText, ERR_RANGE, "The %s function requires nu > 0.", FunctionDescription);
+        return;
+    }
     OUTPUT.real = gsl_ran_chisq(rndgen, in[0].real);
     if (ppl_funcCheckOutput(&call)) return;
 }
@@ -195,6 +200,7 @@ void pplfunc_frandomp(ppl_context *c, pplObj *in, const int nArgs, int *status, 
         rndgen = gsl_rng_alloc(gsl_rng_default);
         gsl_rng_set(rndgen, 0);
     }
+    if (ppl_funcCheckInt(&call, &in[0], "n", "function requires a mean")) return;
     OUTPUT.real = gsl_ran_poisson(rndgen, in[0].real);
     if (ppl_funcCheckOutput(&call)) return;
 }
@@ -216,6 +222,11 @@ void pplfunc_frandomt(ppl_context *c, pplObj *in, const int nArgs, int *status, 
     if (rndgen == NULL) {
         rndgen = gsl_rng_alloc(gsl_rng_default);
         gsl_rng_set(rndgen, 0);
+    }
+    // The number of degrees of freedom must be positive
+    if (!(in[0].real > 0)) {
+        ppl_funcError(status, errType, errText, ERR_RANGE, "The %s function requires nu > 0.", FunctionDescription);
+        return;
     }
     OUTPUT.real = gsl_ran_tdist(rndgen, in[0].real);
     if (ppl_funcCheckOutput(&call)) return;

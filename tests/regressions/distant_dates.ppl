@@ -1,0 +1,9 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, displaying a date too distant for the computer to work out the local time made Pyxplot crash
+print time.fromUnix(1e17)
+print time.fromUnix(-1e17)
+set timezone "Europe/London"
+print time.fromUnix(1e17)
+print time.fromUnix(1e17).toHour()
+print time.fromUnix(1.2e9)
+print time.fromUnix(1.22e9)

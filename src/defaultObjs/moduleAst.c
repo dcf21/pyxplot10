@@ -199,7 +199,11 @@ double Lcdm_z_from_t(const double t, const double H, const double OmegaM, const 
     fn.params = &p;
     s = gsl_min_fminimizer_alloc(T);
     if (s == NULL) return GSL_NAN;
-    gsl_min_fminimizer_set(s, &fn, 0.0, -3.0, 8.0);
+    if (gsl_min_fminimizer_set(s, &fn, 0.0, -3.0, 8.0) != GSL_SUCCESS) {
+        // The ages at the trial redshifts could not be computed, or do not bracket a minimum
+        gsl_min_fminimizer_free(s);
+        return GSL_NAN;
+    }
 
     // Iterate until the interval containing the minimum is small enough
     do {

@@ -393,6 +393,7 @@ void ppl_directive_interpolate(ppl_context *c, parserLine *pl, parserOutput *in,
 
         // Read the image
         ppl_bmp_bmpread(&c->errcontext, infile, &bmpdata);
+        fclose(infile);
         // Report a failure to read the image
         if (bmpdata.data == NULL) {
             ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Reading of bitmap image data failed");
@@ -425,7 +426,17 @@ void ppl_directive_interpolate(ppl_context *c, parserLine *pl, parserOutput *in,
             for (long p = 0; p < sizeX * sizeY; p++) bmpchars[p] = bmpdata.data[3 * p + bmp];
         } else // Paletted image
         {
-            for (long p = 0; p < sizeX * sizeY; p++) bmpchars[p] = bmpdata.palette[3 * bmpdata.data[p] + bmp];
+            // Pixels may take up 1, 4 or 8 bits, with the leftmost pixel in the highest bits of each byte. Each row
+            // starts with a new byte.
+            const long rowBytes = ((long) sizeX * bmpdata.depth + 7) / 8;
+            for (long y = 0; y < sizeY; y++)
+                for (long x = 0; x < sizeX; x++) {
+                    const long bit = x * bmpdata.depth;
+                    const int shift = 8 - bmpdata.depth - (int) (bit % 8);
+                    const int pixel = (bmpdata.data[y * rowBytes + bit / 8] >> shift) & ((1 << bmpdata.depth) - 1);
+                    // Colours which are not in the palette are taken to be black
+                    bmpchars[y * sizeX + x] = (pixel < bmpdata.pal_len) ? bmpdata.palette[3 * pixel + bmp] : 0;
+                }
         }
     }
 

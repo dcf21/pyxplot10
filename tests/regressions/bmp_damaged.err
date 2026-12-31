@@ -1,0 +1,66 @@
+piped input:3: File error: This bitmap file has an impossible size of 1610612736 x 3 pixels
+
+Error:
+
+In piped input, line 3, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_width.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+
+piped input:4: File error: Bitmap images whose rows are stored from the top down are not supported
+
+Error:
+
+In piped input, line 4, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_height.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+
+piped input:5: File error: This bitmap file has an impossible size of 2147483647 x 2 pixels
+
+Error:
+
+In piped input, line 5, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_rle.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+
+piped input:6: File error: Bitmap image has a palette length of -5, which is not possible with a colour depth of 8
+
+Error:
+
+In piped input, line 6, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_palette.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+
+piped input:7: File error: This bitmap file appears to be corrupted
+
+Error:
+
+In piped input, line 7, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_offset.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+
+piped input:8: File error: This bitmap file appears to be corrupted
+
+Error:
+
+In piped input, line 8, position 0 below:
+
+ interpolate 2d bmp_r red() "damaged_truncated.bmp"
+/|\
+ |
+Reading of bitmap image data failed
+

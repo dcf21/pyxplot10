@@ -1,0 +1,18 @@
+# test: mode=stdin
+# Before Pyxplot 0.10.0, the interpolate command read BMP images with 1 or 4 bits per pixel as if each pixel took up a
+# whole byte, and read beyond the end of the palette if a pixel had a colour which was not in it
+# Print each row of a bitmap image, from the top, with each pixel as 0 (black), 1 (red) or 2 (blue)
+subroutine showImage(filename, w, h) {
+ interpolate 2d bmp_r red() filename
+ interpolate 2d bmp_b blue() filename
+ for y=0 to h-1 {
+  s = ""
+  for x=0 to w-1 {
+   s = s + "%d"%(red(x+0.5,y+0.5) + 2*blue(x+0.5,y+0.5))
+  }
+  print s
+ }
+}
+call showImage("depth1.bmp", 10, 2)
+call showImage("depth4.bmp", 5, 2)
+call showImage("depth8_bad_colour.bmp", 3, 1)
