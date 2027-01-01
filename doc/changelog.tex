@@ -24,7 +24,7 @@
 \chapter{ChangeLog}
 \index{ChangeLog}
 
-\subsection*{2026 Nov 19: Pyxplot 0.10.0}
+\subsection*{2027 Jan 1: Pyxplot 0.10.0}
 
 Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been reformatted, documented throughout, and made const-correct. It also fixes a number of bugs, including:
 
@@ -117,6 +117,25 @@ It also adds the \indcmdt{axis}, which draws standalone axes such as rulers, num
 \noindent The unit {\tt planck\_impedence} has been renamed {\tt planck\_impedance}; the old spelling is still accepted. Physical constants have been updated to their CODATA 2022 values, or their exact values in the SI since 2019, in place of values from CODATA 2006 (and, for $G$, 1986). The astronomical unit, parsec and light year take their IAU definitions, and the solar, Earth and Jupiter units their IAU 2015 nominal values. Planck units are derived from these constants. The ISO, JIS and Swedish paper sizes now have their standard dimensions, rounded to whole millimetres: e.g.\ A4 is $210\times297$\,mm rather than $210.2\times297.3$\,mm, and the Japanese B series was too small. The documentation has been checked against the source code: commands, settings and configuration-file options that were missing have been documented, and errors in the names, defaults and syntax given for others have been corrected.
 
 \noindent Pyxplot now exits with status 1 if any error occurs while running a script or piped input, so that failures can be detected by the shell. The lengths, indices and slices of strings, and the positions returned by the {\tt find()} and {\tt findAll()} methods, now count characters rather than bytes, so that multi-byte UTF-8 characters such as {\tt \'e} count as one character, and the {\tt isalpha()} and {\tt isalnum()} methods recognise letters in any alphabet. The SI prefix micro may be written as $\upmu$ as well as {\tt u}, both in commands and in the headings of data files. An automated test suite has been added, which may be run with {\tt make test}, and which includes all of the examples in this manual. When compiled with OpenMP, the {\tt plot}, {\tt tabulate} and {\tt fit} commands evaluate functions on all of the computer's cores at once, when this gives the same results as evaluating them one at a time: e.g.\ not when they use random numbers or call subroutines. The number of cores used can be limited by setting the environment variable {\tt OMP\_NUM\_THREADS}. Fits to more than 4096 data points sum their residuals in blocks, so their results may differ in the last digits from earlier versions, but do not depend on the number of cores used.
+
+\subsection*{2027 Jan 1: Pyxplot 0.9.4}
+
+Version 0.9.4 is a maintenance release. The changes are:
+
+\begin{itemize}
+\item Pyxplot is now distributed under version 3 of the GNU General Public License.
+\item Data files containing UTF-8 characters are now read correctly.
+\item Slices of matrices were taken along the wrong axis.
+\item Colors with hues outside the range 0 to 1 were converted incorrectly.
+\item Errors in the expressions used in parametric plots could make Pyxplot crash.
+\item The maximum number of items in a {\tt using} list has been increased to 64.
+\item The PostScript files which Pyxplot produces now record the name of the script which made them, and use the date in the environment variable {\tt SOURCE\_DATE\_EPOCH}, if it is set.
+\item Pyxplot can now be built with Python 3, and with recent versions of gcc and libxml2.
+\end{itemize}
+
+\subsection*{2012 Dec 15: Pyxplot 0.9.3}
+
+Version 0.9.3 fixes two bugs, which affected the {\tt set unit} command and graphs with linked axes.
 
 \subsection*{2012 Sep 19: Pyxplot 0.9.2}
 

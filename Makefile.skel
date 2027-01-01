@@ -39,7 +39,7 @@ CWD=$(shell pwd)
 VERSION_MAJ = 0
 VERSION_MIN = 10
 VERSION_REV = 0
-DATE    = 19/11/2026
+DATE    = 01/01/2027
 
 COMPILE = $(CC) -std=gnu99 -Wall -g $(OPENMP) `pkg-config --cflags libxml-2.0` `gsl-config --cflags` -c -I $(CWD)/src
 LIBS    = $(LINK_FFTW) `pkg-config --libs libxml-2.0` `gsl-config --libs` $(LINK_READLINE) -lz -lpng $(LINK_KPATHSEA) -lm
