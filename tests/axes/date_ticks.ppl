@@ -48,6 +48,8 @@ set xformat "%s %s" % (time.fromUnix(x).toMonthName()[:3], time.fromUnix(x).toYe
 call check("%b%Y", day(2012, 1, 12), day(2014, 1, 12))
 call check("%b%Y", day(2012, 2, 1), day(2012, 6, 1))
 call check("%b%Y", day(2012, 2, 1), day(2062, 6, 1))
+# The month only changes at the two ends of the axis
+call check("%b%Y", day(2012, 1, 1), day(2012, 2, 1))
 
 set xformat "%s/%02d/%s" % (time.fromUnix(x).toDayOfMonth(), time.fromUnix(x).toMonthNum(), time.fromUnix(x).toYear())
 call check("%d/%m/%Y", day(2012, 1, 20), day(2012, 3, 1))

@@ -335,6 +335,19 @@ static double probeValue(const pplset_axis *axis, const int i) {
     return min + range + 3 * range * (i - N_PROBE + jitter(i)) / N_PROBE;
 }
 
+//! classifyValue - Return the value of one of the points at which labels are sampled when testing whether they have steps.
+//! The first and last points are fractionally beyond the ends of the axis, because the only steps may be at its ends. For
+//! example, on an axis which spans exactly one month, the name of the month only changes at the ends.
+//! \param [in] axis - The axis
+//! \param [in] i - The number of the point, from -1 to N_CLASSIFY
+//! \return The value
+
+static double classifyValue(const pplset_axis *axis, const int i) {
+    if ((i >= 0) && (i < N_CLASSIFY)) return pplaxis_InvGetPosition((i + jitter(i)) / N_CLASSIFY, axis);
+    const double end = (i < 0) ? 0 : 1, inside = (i < 0) ? 1e-6 : (1 - 1e-6);
+    return 2 * pplaxis_InvGetPosition(end, axis) - pplaxis_InvGetPosition(inside, axis);
+}
+
 //! hasSteps_number - Test whether a numerical argument of a format expression changes in discrete steps, or counts
 //! through a repeating cycle
 //! \param [in] s - The context in which to evaluate labels
@@ -352,8 +365,8 @@ static int hasSteps_number(const StepContext *s, pplExpr *expr, int *varies, int
     // Sample the argument along the axis, testing at each point whether it changes over a minute distance
     *varies = 0;
     *trivial = 1;
-    for (int i = 0; i < N_CLASSIFY; i++) {
-        const double x = pplaxis_InvGetPosition((i + jitter(i)) / N_CLASSIFY, s->axis);
+    for (int i = -1; i <= N_CLASSIFY; i++) {
+        const double x = classifyValue(s->axis, i);
         double y, y2;
         if (evalExpr(s, expr, x, &y, &str)) continue;
         if (!evalExpr(s, expr, x + 1e-7 * range, &y2, &str)) {
@@ -439,8 +452,8 @@ static int hasSteps_string(const StepContext *s, pplExpr *expr, int *varies, int
     *varies = 0;
     *trivial = 1;
     first.Ntok = 0;
-    for (int i = 0; i < N_CLASSIFY; i++) {
-        const double x = pplaxis_InvGetPosition((i + jitter(i)) / N_CLASSIFY, s->axis);
+    for (int i = -1; i <= N_CLASSIFY; i++) {
+        const double x = classifyValue(s->axis, i);
         double dummy;
         char *str2;
         if (evalExpr(s, expr, x, &dummy, &now.label) || (now.label == NULL)) continue;
