@@ -1,0 +1,88 @@
+# ex_calendars.ppl
+#
+# The code in this file is part of Pyxplot
+# <http://www.pyxplot.org.uk>
+#
+# Copyright (C) 2006-2027 Dominic Ford <coders@pyxplot.org.uk>
+#               2008-2013 Ross Church
+#
+# $Id$
+#
+# Pyxplot is free software; you can redistribute it and/or modify it under the
+# terms of the GNU General Public License as published by the Free Software
+# Foundation; either version 3 of the License, or (at your option) any later
+# version.
+#
+# You should have received a copy of the GNU General Public License along with
+# Pyxplot; if not, write to the Free Software Foundation, Inc., 51 Franklin
+# Street, Fifth Floor, Boston, MA  02110-1301, USA
+
+# ----------------------------------------------------------------------------
+
+# This script produces a figure for the Pyxplot Users' Guide
+
+# Call common initialisation script
+reset
+title = "ex_calendars"
+load "examples/fig_init.ppl"
+
+# BEGIN
+set multiplot
+set nodisplay
+
+# Draw a timeline labelled with dates in the current calendar
+subroutine timeline(n, y, title)
+ {
+  axis item n from 0,y to 13,y
+  text r"\bf "+title at -0.4,y halign right valign centre
+ }
+
+# The days around the time when the British calendar skipped from the 2nd to the
+# 14th of September
+set calendar input gregorian
+start = time.fromCalendar(1752,  9, 1, 0, 0, 0)
+end   = time.fromCalendar(1752, 10, 1, 0, 0, 0)
+set xformat "%s"%(time.fromUnix(x).str("%d %b %Y"))
+set xrange [start:end]
+set calendar output gregorian
+call timeline(10, 0.0, "Gregorian")
+set axis x linked item 10 x # The remaining axes copy the range of the first
+set calendar output papal
+call timeline(20, -1.1, "Papal")
+set calendar output french
+call timeline(30, -2.2, "French")
+set calendar output british
+call timeline(40, -3.3, "British")
+set calendar output julian
+call timeline(50, -4.4, "Julian")
+set calendar output russian
+call timeline(60, -5.5, "Russian")
+set calendar output greek
+call timeline(70, -6.6, "Greek")
+set calendar output hebrew
+call timeline(80, -7.7, "Hebrew")
+set calendar output islamic
+call timeline(90, -8.8, "Islamic")
+
+# The years in calendars which count from different epochs
+set axis x notlinked
+start = time.fromCalendar(2020, 1, 1, 0, 0, 0)
+end   = time.fromCalendar(2028, 1, 1, 0, 0, 0)
+set xformat "%s"%(time.fromUnix(x).toYear())
+set xrange [start:end]
+set calendar output gregorian
+call timeline(100, -10.5, "Gregorian")
+set axis x linked item 100 x
+set calendar output julian
+call timeline(110, -11.6, "Julian")
+set calendar output hebrew
+call timeline(120, -12.7, "Hebrew")
+set calendar output islamic
+call timeline(130, -13.8, "Islamic")
+set display
+refresh
+# END
+
+# Call common cleanup script
+load "examples/fig_end.ppl"
+

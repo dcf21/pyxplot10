@@ -32,6 +32,7 @@ void pplaxis_copyMTics(ppl_context *context, pplset_axis *out, const pplset_axis
 unsigned char pplaxis_cmpTics(const ppl_context *context, const pplset_tics *ta, const pplset_tics *tb,
                               const pplObj *ua, const pplObj *ub, const int la, const int lb);
 
+void pplaxis_setDataUnit(pplset_axis *axis, const pplObj *value);
 double pplaxis_GetPosition(double xin, const pplset_axis *xa, int xrn, unsigned char AllowOffBounds);
 double pplaxis_InvGetPosition(double xin, const pplset_axis *xa);
 

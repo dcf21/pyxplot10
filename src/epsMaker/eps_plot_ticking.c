@@ -21,9 +21,9 @@
 
 // Decides the final range of each axis of a graph, and where its ticks go. The range is the one set by the user, or
 // else the range of the data plotted against the axis, rounded outwards to round numbers, with defaults for axes with
-// no data. Ticks may be listed by the user, given as a start, step and end, or placed automatically by one of three
-// algorithms (eps_plot_ticking_auto*.c). Also generates tick labels, automatically in LaTeX or using the axis's format
-// expression, and appends the axis's physical unit to its label.
+// no data. Ticks may be listed by the user, given as a start, step and end, or placed automatically by one of four
+// algorithms (eps_plot_ticking_auto*.c and eps_plot_ticking_steps.c). Also generates tick labels, automatically in LaTeX
+// or using the axis's format expression, and appends the axis's physical unit to its label.
 
 #define _PPL_EPS_PLOT_TICKING_C 1
 
@@ -58,6 +58,20 @@
 #include "epsMaker/eps_plot_ticking_auto.h"
 #include "epsMaker/eps_plot_ticking_auto2.h"
 #include "epsMaker/eps_plot_ticking_auto3.h"
+#include "epsMaker/eps_plot_ticking_steps.h"
+
+#define MAX_STEP_TICKS 1000 /* Maximum number of ticks placed on an axis whose tick spacing is set by the user */
+
+//! hasRepeatedLabels - Test whether any two adjacent major ticks on an axis have the same label
+//! \param [in] axis - The axis
+//! \return True if labels are repeated
+
+static int hasRepeatedLabels(const pplset_axis *axis) {
+    if (axis->TickListStrings == NULL) return 0;
+    for (int i = 0; (axis->TickListStrings[i] != NULL) && (axis->TickListStrings[i + 1] != NULL); i++)
+        if (strcmp(axis->TickListStrings[i], axis->TickListStrings[i + 1]) == 0) return 1;
+    return 0;
+}
 
 //! eps_plot_ticking - Decide the positions and labels of an axis's major and minor ticks, either automatically or from
 //! the user's settings, and compose its final label including any units
@@ -345,8 +359,9 @@ void eps_plot_ticking(EPSComm *x, pplset_axis *axis, const int AxisUnitStyle, pp
             } else if (TickStepSet) {
                 double TMin, TMax, tmp;
                 unsigned char inverted = 0;
-                *TickListPositions = (double *) ppl_memAlloc(102 * (axis->AxisValueTurnings + 1) * sizeof(double));
-                *TickListStrings = (char **) ppl_memAlloc(102 * (axis->AxisValueTurnings + 1) * sizeof(char *));
+                const int MaxTicks = (MAX_STEP_TICKS + 2) * (axis->AxisValueTurnings + 1);
+                *TickListPositions = (double *) ppl_memAlloc(MaxTicks * sizeof(double));
+                *TickListStrings = (char **) ppl_memAlloc(MaxTicks * sizeof(char *));
                 if ((*TickListPositions == NULL) || (*TickListStrings == NULL)) {
                     ppl_error(&x->c->errcontext, ERR_MEMORY, -1, -1, "Out of memory (w).");
                     *TickListPositions = NULL;
@@ -426,8 +441,8 @@ void eps_plot_ticking(EPSComm *x, pplset_axis *axis, const int AxisUnitStyle, pp
                             else TMax -= floor((TMax - axis->MaxFinal) / TStep) * TStep;
                         }
                     }
-                    // Place up to 100 ticks
-                    for (i = 0; i < 100; i++) {
+                    // Place the ticks, up to a maximum number
+                    for (i = 0; i < MAX_STEP_TICKS; i++) {
                         // Forwards from the start, or backwards from the end
                         if (!inverted) {
                             if (axis->LogFinal == SW_BOOL_TRUE) tmp = TMin * pow(TStep, i);
@@ -436,6 +451,10 @@ void eps_plot_ticking(EPSComm *x, pplset_axis *axis, const int AxisUnitStyle, pp
                             if (axis->LogFinal == SW_BOOL_TRUE) tmp = TMax * pow(TStep, -i);
                             else tmp = TMax - i * TStep;
                         }
+                        // Allow for rounding error in the position of the last tick
+                        const double margin = (axis->LogFinal == SW_BOOL_TRUE) ? 0 : (1e-9 * TStep);
+                        if ((!inverted) && (tmp > TMax) && (tmp <= TMax + margin)) tmp = TMax;
+                        if ((inverted) && (tmp < TMin) && (tmp >= TMin - margin)) tmp = TMin;
                         if (((!inverted) && (tmp > TMax)) || ((inverted) && (tmp < TMin))) break;
                         if ((axis->LogFinal != SW_BOOL_TRUE) && (fabs(tmp) < fabs(TStep * 1e-14)))
                             tmp = 0; // Enforce that ticks close to zero are at zero
@@ -468,13 +487,22 @@ void eps_plot_ticking(EPSComm *x, pplset_axis *axis, const int AxisUnitStyle, pp
 
         // Do automatic ticking as required
         if (AutoTicks[1]) {
-            if ((axis->format != NULL) || (axis->AxisLinearInterpolation != NULL))
+            // If the axis has a format expression, first see whether its labels change in discrete steps
+            const int steps = (axis->format != NULL) ? eps_plot_ticking_steps(x, axis, AutoTicks, 0) : TICKSTEPS_CONT;
+            if (steps == TICKSTEPS_DONE) {
+                // Ticks have been placed where the steps occur
+            } else if ((axis->AxisLinearInterpolation != NULL) || ((axis->format != NULL) && (steps == TICKSTEPS_CONT)))
                 eps_plot_ticking_auto(x, axis, UnitMultiplier, AutoTicks, linkedto);
             // Axes linked to other axes copy their ticks if possible
             else {
                 if (linkedto != NULL) eps_plot_ticking_auto3(x, axis, UnitMultiplier, AutoTicks, linkedto);
                 else eps_plot_ticking_auto2(x, axis, UnitMultiplier, AutoTicks, linkedto);
             }
+
+            // If the format rounds the axis's values so coarsely that adjacent ticks have the same label, then place
+            // ticks where the labels change instead. This leaves the axis unchanged if it is not possible.
+            if ((axis->format != NULL) && (steps != TICKSTEPS_DONE) && hasRepeatedLabels(axis))
+                eps_plot_ticking_steps(x, axis, AutoTicks, 1);
         }
 
         // Set flag to show that we have finalised the ticking of this axis
@@ -551,6 +579,9 @@ void TickLabelFromFormat(EPSComm *X, char **output, pplExpr *FormatExp, const do
     char *VarName, *tmp_string;
     pplObj DummyTemp, *VarVal;
 
+    // An expression which fails is likely to do so for every tick, so only report the first error
+    const int reportErrors = (X->FailedFormatExp != FormatExp);
+
     // The variable which holds the value: x, y, z or c, according to the axis
     if (xyz == 0) VarName = "x";
     else if (xyz == 1) VarName = "y";
@@ -572,15 +603,21 @@ void TickLabelFromFormat(EPSComm *X, char **output, pplExpr *FormatExp, const do
     const pplObj *outval = ppl_expEval(X->c, FormatExp, &lOP, 0, X->iterDepth + 1);
     // If the expression fails, or does not return a string, report an error and label the tick with a question mark
     if (X->c->errStat.status) {
-        ppl_snprintfTrunc(msg, sizeof(msg), "Error encountered whilst using format string: %s", FormatExp->ascii);
-        ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, msg);
-        ppl_tbWrite(X->c);
+        if (reportErrors) {
+            ppl_snprintfTrunc(msg, sizeof(msg), "Error encountered whilst using format string: %s", FormatExp->ascii);
+            ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, msg);
+            ppl_tbWrite(X->c);
+        }
         ppl_tbClear(X->c);
+        X->FailedFormatExp = FormatExp;
         tmp_string = "{\\bf ?}";
     } else if (outval->objType != PPLOBJ_STR) {
-        ppl_snprintfTrunc(msg, sizeof(msg), "Error encountered whilst using format string: %s", FormatExp->ascii);
-        ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, msg);
-        ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, "Tick label was not a string.");
+        if (reportErrors) {
+            ppl_snprintfTrunc(msg, sizeof(msg), "Error encountered whilst using format string: %s", FormatExp->ascii);
+            ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, msg);
+            ppl_error(&X->c->errcontext, ERR_PREFORMED, -1, -1, "Tick label was not a string.");
+        }
+        X->FailedFormatExp = FormatExp;
         tmp_string = "{\\bf ?}";
     } else {
         tmp_string = (char *) outval->auxil;

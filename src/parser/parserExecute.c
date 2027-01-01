@@ -410,6 +410,14 @@ void ppl_parserExecute(ppl_context *c, parserLine *in, const char *dirName, cons
                         case 'u':
                             strcpy(eB + k, " a physical quantity");
                             k += strlen(eB + k);
+                            // Dates are converted to unix times, which are numbers without units, in the same way as when
+                            // they are plotted. This allows, for example, the range of an axis to be a pair of dates.
+                            if (val->objType == PPLOBJ_DATE) {
+                                const int rc = val->refCount, am = val->amMalloced;
+                                const double unixTime = val->real;
+                                pplObjNum(val, am, unixTime, 0);
+                                val->refCount = rc;
+                            }
                             if (val->objType != PPLOBJ_NUM) break;
                             passed = 1;
                             break;

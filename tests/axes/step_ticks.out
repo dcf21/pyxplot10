@@ -1,0 +1,53 @@
+degrees: 0@0 180@180 0@360 180@540 0@720 180@900
+degrees, offset: 60@60 90@90 120@120 150@150 180@180 210@210 240@240
+hours: 0@0 8@8 16@16 0@24 8@32 16@40 0@48
+minutes and seconds: 5:00@300 10:00@600 15:00@900
+minutes and seconds, short: 0:00@0 0:05@5 0:10@10 0:15@15 0:20@20
+hours, minutes and seconds with dots: 1.30.00@5400 1.40.00@6000 1.50.00@6600 2.00.00@7200 2.10.00@7800
+decimal seconds: 00:20.00@20 00:40.00@40 01:00.00@60 01:20.00@80 01:40.00@100 02:00.00@120 02:20.00@140
+hundredths of a second: 00:59.60@59.6 00:59.80@59.8 01:00.00@60 01:00.20@60.2 01:00.40@60.4
+text: Low@0 Medium@1 High@2
+unequal steps: Medium@1 High@1.414
+counting down: 2000BC@-2000 1500BC@-1500 1000BC@-1000 500BC@-500
+steps of three: Level0@0 Level1@3 Level2@6 Level3@9 Level4@12 Level5@15 Level6@18
+integer: 0@0 10@10 20@20 30@30 40@40 50@50
+floor: 0@0 10@10 20@20 30@30 40@40 50@50
+decimal: 0.00@0 0.20@0.2 0.40@0.4 0.60@0.6 0.80@0.8 1.00@1
+round: 0@0 10@10 20@20 30@30 40@40 50@50
+narrow integer: 5@5 6@6 7@7 8@8
+narrow integer, offset: 6@6 7@7 8@8
+narrow rounded: 5kg@5 6kg@6 7kg@7 8kg@8
+narrow rounded offset: 5@5.3 6@6.1 7@6.9 8@7.7
+blank:
+logarithmic years: 1972@2.586e+08 1975@5.798e+08 1980@8.226e+08 1986@9.873e+08 2000@1.207e+09
+20:00
+20:30
+21:00
+21:30
+22:00
+22:30
+23:00
+1Feb
+5Feb
+10Feb
+15Feb
+20Feb
+25Feb
+1Mar
+14Feb
+Later
+2Feb
+9Feb
+16Feb
+23Feb
+1Mar
+0
+10
+20
+30
+1Jan
+5Jan
+10Jan
+15Jan
+20Jan
+25Jan

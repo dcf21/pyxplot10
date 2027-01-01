@@ -405,6 +405,148 @@ void eps_plot_projectCubeCorners(const EPSComm *x, const double origin_x, const 
         TriSwap(data + 3 * 7, data + 3 * 6);
 }
 
+//! eps_plot_initAxes - Prepare all of the axes of a canvas item, which is a graph or a standalone axis, to have data
+//! plotted against them, by clearing any information left from when they were last drawn
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] ScreenSize - The lengths of the x, y and z axes on the page, in metres
+//! \param [in] ScreenBearing - The directions of the x, y and z axes on the page, in radians clockwise from upwards
+
+void eps_plot_initAxes(const EPSComm *x, const double *ScreenSize, const double *ScreenBearing) {
+    pplset_axis *const axissets[3] = {x->current->XAxes, x->current->YAxes, x->current->ZAxes};
+
+    // First clear all range information from all axes.
+    // Also, transfer range information from [Min,Max,unit] to [HardMin,HardMax,HardUnit].
+    for (int j = 0; j < 3; j++) {
+        pplset_axis *axes = axissets[j];
+        const double PhysicalLengthMajor = ScreenSize[j] / (0.015 + 0.01 * fabs(sin(ScreenBearing[j])));
+        const double PhysicalLengthMinor = ScreenSize[j] / 0.004;
+
+        // Reset each axis's record of the data plotted against it, and copy the range and units set by the user
+        for (int i = 0; i < MAX_AXES; i++) {
+            axes[i].AxisValueTurnings = 0;
+            axes[i].AxisLinearInterpolation = NULL;
+            axes[i].CrossedAtZero = 0;
+            axes[i].MinUsedSet = axes[i].MaxUsedSet = axes[i].DataUnitSet = axes[i].RangeFinalised = 0;
+            axes[i].RangeWarningsGiven = 0;
+            axes[i].FinalActive = axes[i].enabled;
+            axes[i].MinUsed = axes[i].MaxUsed = axes[i].MinFinal = axes[i].MaxFinal = 0.0;
+            axes[i].LogFinal = axes[i].log;
+            axes[i].HardMin = axes[i].min;
+            axes[i].HardMax = axes[i].max;
+            axes[i].HardMinSet = (axes[i].MinSet == SW_BOOL_TRUE);
+            axes[i].HardMaxSet = (axes[i].MaxSet == SW_BOOL_TRUE);
+            axes[i].HardUnit = axes[i].unit;
+            axes[i].HardUnitSet = (axes[i].MinSet == SW_BOOL_TRUE) || (axes[i].MaxSet == SW_BOOL_TRUE) ||
+                    (axes[i].tics.tickList != NULL) ||
+                    (((axes[i].log == SW_BOOL_TRUE) ? (axes[i].tics.tickMinSet) : (axes[i].tics.tickStepSet)) != 0) ||
+                    (axes[i].ticsM.tickList != NULL) ||
+                    (((axes[i].log == SW_BOOL_TRUE) ? (axes[i].ticsM.tickMinSet) : (axes[i].ticsM.tickStepSet)) != 0);
+            axes[i].HardAutoMinSet = axes[i].HardAutoMaxSet = 0;
+            axes[i].Mode0BackPropagated = 0;
+            axes[i].OrdinateRasterLen = 0;
+            axes[i].OrdinateRaster = NULL;
+            axes[i].FinalAxisLabel = NULL;
+            axes[i].PhysicalLengthMajor = PhysicalLengthMajor;
+            axes[i].PhysicalLengthMinor = PhysicalLengthMinor;
+            axes[i].xyz = j;
+            axes[i].axis_n = i;
+            axes[i].canvas_id = x->current->id;
+            axes[i].TickListFinalised = 0;
+            axes[i].TickListPositions = axes[i].MTickListPositions = NULL;
+            axes[i].TickListStrings = axes[i].MTickListStrings = NULL;
+            pplObjNum(&axes[i].DataUnit, 0, 0, 0);
+        }
+    }
+}
+
+//! eps_plot_setAxisRange - Apply a range given in a command, e.g. plot [0:1], to an axis
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in,out] axis - The axis
+//! \param [in] pr - The range
+//! \return Zero on success, or one if the range's units conflict with those of the axis
+
+int eps_plot_setAxisRange(const EPSComm *x, pplset_axis *axis, const canvas_plotrange *pr) {
+    char msg[PPL_MSG_LENGTH];
+    ppl_context *c = x->c;
+    const char *command = (x->current->type == CANVAS_PLOT) ? "plot" : "axis";
+
+    // Check if we have partial range which conflicts with units of range of axis
+    if ((pr->MinSet && (!pr->MaxSet)) && axis->HardMaxSet && (!pr->AutoMaxSet) &&
+        (!ppl_unitsDimEqual(&axis->HardUnit, &pr->unit))) {
+        ppl_snprintfTrunc(
+                msg, sizeof(msg),
+                "The minimum limit specified for axis %c%d in the %s command has conflicting units with the maximum limit of that axis: the former has units of <%s> whilst the latter has units of <%s>.",
+                "xyzc"[axis->xyz], axis->axis_n, command, ppl_printUnit(c, &pr->unit, NULL, NULL, 0, 1, 0),
+                ppl_printUnit(c, &axis->HardUnit, NULL, NULL, 1, 1, 0));
+        ppl_error(&c->errcontext, ERR_NUMERICAL, -1, -1, msg);
+        *(x->status) = 1;
+        return 1;
+    }
+    if (((!pr->MinSet) && pr->MaxSet) && axis->HardMinSet && (!pr->AutoMinSet) &&
+        (!ppl_unitsDimEqual(&axis->HardUnit, &pr->unit))) {
+        ppl_snprintfTrunc(
+                msg, sizeof(msg),
+                "The maximum limit specified for axis %c%d in the %s command has conflicting units with the minimum limit of that axis: the former has units of <%s> whilst the latter has units of <%s>.",
+                "xyzc"[axis->xyz], axis->axis_n, command, ppl_printUnit(c, &pr->unit, NULL, NULL, 0, 1, 0),
+                ppl_printUnit(c, &axis->HardUnit, NULL, NULL, 1, 1, 0));
+        ppl_error(&c->errcontext, ERR_NUMERICAL, -1, -1, msg);
+        *(x->status) = 1;
+        return 1;
+    }
+
+    // Read the range supplied to the command, ready to pass to eps_plot_ticking
+    if (pr->MinSet) {
+        axis->HardMinSet = 1;
+        axis->HardMin = pr->min;
+    }
+    // An upper limit
+    if (pr->MaxSet) {
+        axis->HardMaxSet = 1;
+        axis->HardMax = pr->max;
+    }
+    // An automatic lower limit
+    if (pr->AutoMinSet) {
+        axis->HardAutoMinSet = 1;
+        axis->HardMinSet = 0;
+    }
+    // An automatic upper limit
+    if (pr->AutoMaxSet) {
+        axis->HardAutoMaxSet = 1;
+        axis->HardMaxSet = 0;
+    }
+
+    // Update axis->HardUnit to be the canonical reference for the units of the range specified for this axis
+    if (pr->MinSet || pr->MaxSet) {
+        axis->HardUnitSet = 1;
+        axis->HardUnit = pr->unit;
+    }
+    if ((!axis->HardMinSet) && (!axis->HardMaxSet) && (axis->tics.tickList == NULL) &&
+        (((axis->log == SW_BOOL_TRUE) ? (axis->tics.tickMinSet) : (axis->tics.tickStepSet)) == 0) &&
+        (axis->ticsM.tickList == NULL) &&
+        (((axis->log == SW_BOOL_TRUE) ? (axis->ticsM.tickMinSet) : (axis->ticsM.tickStepSet)) == 0)) {
+        axis->HardUnitSet = 0;
+    }
+    return 0;
+}
+
+//! eps_plot_YieldUpAxisText - Collect the tick labels, and the label, of an axis
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] axis - The axis
+//! \return Zero on success, or one on failure
+
+int eps_plot_YieldUpAxisText(EPSComm *x, pplset_axis *axis) {
+    axis->FirstTextID = x->NTextItems;
+    // Major tick labels
+    if (axis->TickListPositions != NULL)
+        for (int l = 0; axis->TickListStrings[l] != NULL; l++)
+            if (eps_yieldTextItem(x, axis->TickListStrings[l])) return 1;
+    // Minor tick labels
+    if (axis->MTickListPositions != NULL)
+        for (int l = 0; axis->MTickListStrings[l] != NULL; l++)
+            if (eps_yieldTextItem(x, axis->MTickListStrings[l])) return 1;
+    return eps_yieldTextItem(x, axis->FinalAxisLabel);
+}
+
 // Loop through all of the datasets plotted in a single plot command.
 // Initialise the datastructures for the plot command which we will fill in the
 // process of deciding how to render the graph. Then read in data from
@@ -458,49 +600,8 @@ void eps_plot_ReadAccessibleData(EPSComm *x) {
             if (!gsl_finite(ScreenBearing[j])) ScreenBearing[j] = 0.0;
         }
 
-    // First clear all range information from all axes.
-    // Also, transfer range information from [Min,Max,unit] to [HardMin,HardMax,HardUnit].
-    for (int j = 0; j < 3; j++) {
-        pplset_axis *axes = axissets[j];
-        const double PhysicalLengthMajor = ScreenSize[j] / (0.015 + 0.01 * fabs(sin(ScreenBearing[j])));
-        const double PhysicalLengthMinor = ScreenSize[j] / 0.004;
-
-        // Reset each axis's record of the data plotted against it, and copy the range and units set by the user
-        for (i = 0; i < MAX_AXES; i++) {
-            axes[i].AxisValueTurnings = 0;
-            axes[i].AxisLinearInterpolation = NULL;
-            axes[i].CrossedAtZero = 0;
-            axes[i].MinUsedSet = axes[i].MaxUsedSet = axes[i].DataUnitSet = axes[i].RangeFinalised = 0;
-            axes[i].RangeWarningsGiven = 0;
-            axes[i].FinalActive = axes[i].enabled;
-            axes[i].MinUsed = axes[i].MaxUsed = axes[i].MinFinal = axes[i].MaxFinal = 0.0;
-            axes[i].LogFinal = axes[i].log;
-            axes[i].HardMin = axes[i].min;
-            axes[i].HardMax = axes[i].max;
-            axes[i].HardMinSet = (axes[i].MinSet == SW_BOOL_TRUE);
-            axes[i].HardMaxSet = (axes[i].MaxSet == SW_BOOL_TRUE);
-            axes[i].HardUnit = axes[i].unit;
-            axes[i].HardUnitSet = (axes[i].MinSet == SW_BOOL_TRUE) || (axes[i].MaxSet == SW_BOOL_TRUE) ||
-                    (axes[i].tics.tickList != NULL) ||
-                    (((axes[i].log == SW_BOOL_TRUE) ? (axes[i].tics.tickMinSet) : (axes[i].tics.tickStepSet)) != 0) ||
-                    (axes[i].ticsM.tickList != NULL) ||
-                    (((axes[i].log == SW_BOOL_TRUE) ? (axes[i].ticsM.tickMinSet) : (axes[i].ticsM.tickStepSet)) != 0);
-            axes[i].HardAutoMinSet = axes[i].HardAutoMaxSet = 0;
-            axes[i].Mode0BackPropagated = 0;
-            axes[i].OrdinateRasterLen = 0;
-            axes[i].OrdinateRaster = NULL;
-            axes[i].FinalAxisLabel = NULL;
-            axes[i].PhysicalLengthMajor = PhysicalLengthMajor;
-            axes[i].PhysicalLengthMinor = PhysicalLengthMinor;
-            axes[i].xyz = j;
-            axes[i].axis_n = i;
-            axes[i].canvas_id = x->current->id;
-            axes[i].TickListFinalised = 0;
-            axes[i].TickListPositions = axes[i].MTickListPositions = NULL;
-            axes[i].TickListStrings = axes[i].MTickListStrings = NULL;
-            pplObjNum(&axes[i].DataUnit, 0, 0, 0);
-        }
-    }
+    // Clear all range information from all axes
+    eps_plot_initAxes(x, ScreenSize, ScreenBearing);
 
     // Transfer range information from plot [foo:bar] to HardMin and HardMax variables in axes
     canvas_plotrange *pr = x->current->plotranges;
@@ -512,64 +613,7 @@ void eps_plot_ReadAccessibleData(EPSComm *x) {
         const int xyz = (k % Ndirs);
         int axis_n = 1 + k / Ndirs;
         if (axis_n > MAX_AXES) axis_n = 0;
-        pplset_axis *axis = &axissets[xyz][axis_n];
-
-        // Check if we have partial range which conflicts with units of range of axis
-        if ((pr->MinSet && (!pr->MaxSet)) && axis->HardMaxSet && (!pr->AutoMaxSet) &&
-            (!ppl_unitsDimEqual(&axis->HardUnit, &pr->unit))) {
-            ppl_snprintfTrunc(
-                    msg, sizeof(msg),
-                    "The minimum limit specified for axis %c%d in the plot command has conflicting units with the maximum limit of that axis: the former has units of <%s> whilst the latter has units of <%s>.",
-                    "xyzc"[xyz], axis_n, ppl_printUnit(c, &pr->unit, NULL, NULL, 0, 1, 0),
-                    ppl_printUnit(c, &axis->HardUnit, NULL, NULL, 1, 1, 0));
-            ppl_error(&c->errcontext, ERR_NUMERICAL, -1, -1, msg);
-            *(x->status) = 1;
-            return;
-        }
-        if (((!pr->MinSet) && pr->MaxSet) && axis->HardMinSet && (!pr->AutoMinSet) &&
-            (!ppl_unitsDimEqual(&axis->HardUnit, &pr->unit))) {
-            ppl_snprintfTrunc(
-                    msg, sizeof(msg),
-                    "The maximum limit specified for axis %c%d in the plot command has conflicting units with the minimum limit of that axis: the former has units of <%s> whilst the latter has units of <%s>.",
-                    "xyzc"[xyz], axis_n, ppl_printUnit(c, &pr->unit, NULL, NULL, 0, 1, 0),
-                    ppl_printUnit(c, &axis->HardUnit, NULL, NULL, 1, 1, 0));
-            ppl_error(&c->errcontext, ERR_NUMERICAL, -1, -1, msg);
-            *(x->status) = 1;
-            return;
-        }
-
-        // Read information about axis range out of list of ranges supplied to the plot command, ready to pass to eps_plot_ticking
-        if (pr->MinSet) {
-            axis->HardMinSet = 1;
-            axis->HardMin = pr->min;
-        }
-        // An upper limit
-        if (pr->MaxSet) {
-            axis->HardMaxSet = 1;
-            axis->HardMax = pr->max;
-        }
-        // An automatic lower limit
-        if (pr->AutoMinSet) {
-            axis->HardAutoMinSet = 1;
-            axis->HardMinSet = 0;
-        }
-        // An automatic upper limit
-        if (pr->AutoMaxSet) {
-            axis->HardAutoMaxSet = 1;
-            axis->HardMaxSet = 0;
-        }
-
-        // Update axis->HardUnit to be the canonical reference for the units of the range specified for this axis
-        if (pr->MinSet || pr->MaxSet) {
-            axis->HardUnitSet = 1;
-            axis->HardUnit = pr->unit;
-        }
-        if ((!axis->HardMinSet) && (!axis->HardMaxSet) && (axis->tics.tickList == NULL) &&
-            (((axis->log == SW_BOOL_TRUE) ? (axis->tics.tickMinSet) : (axis->tics.tickStepSet)) == 0) &&
-            (axis->ticsM.tickList == NULL) &&
-            (((axis->log == SW_BOOL_TRUE) ? (axis->ticsM.tickMinSet) : (axis->ticsM.tickStepSet)) == 0)) {
-            axis->HardUnitSet = 0;
-        }
+        if (eps_plot_setAxisRange(x, &axissets[xyz][axis_n], pr)) return;
 
         // Move on to the next range
         pr = pr->next;
@@ -1185,18 +1229,8 @@ void eps_plot_YieldUpText(EPSComm *x) {
         // Collect the tick labels and label of each active, visible axis
         for (k = 0; k < MAX_AXES; k++)
             // Only axes which are drawn
-            if ((axes[k].FinalActive) && (!axes[k].invisible)) {
-                axes[k].FirstTextID = x->NTextItems;
-                if (axes[k].TickListPositions != NULL)
-                    for (int l = 0; axes[k].TickListStrings[l] != NULL; l++) {
-                        if (eps_yieldTextItem(x, axes[k].TickListStrings[l])) return;
-                    } // Major tick labels
-                if (axes[k].MTickListPositions != NULL)
-                    for (int l = 0; axes[k].MTickListStrings[l] != NULL; l++) {
-                        if (eps_yieldTextItem(x, axes[k].MTickListStrings[l])) return;
-                    } // Minor tick labels
-                if (eps_yieldTextItem(x, axes[k].FinalAxisLabel)) return;
-            }
+            if ((axes[k].FinalActive) && (!axes[k].invisible))
+                if (eps_plot_YieldUpAxisText(x, &axes[k])) return;
     }
 
     // Title of plot

@@ -151,6 +151,7 @@ void ppl_parserShell(ppl_context *c, parserLine *pl, parserOutput *in, const int
     else if ((strcmp(d, "arrow") == 0) || (strcmp(d, "line") == 0))
         ppl_directive_arrow(c, pl, in, interactive, iterDepth);
     else if (strcmp(d, "assert") == 0) ppl_directive_assert(c, pl, in);
+    else if (strcmp(d, "axis") == 0) ppl_directive_axis(c, pl, in, interactive, iterDepth);
     else if (strcmp(d, "box") == 0) ppl_directive_box(c, pl, in, interactive, iterDepth);
     else if (strcmp(d, "break") == 0) ppl_directive_break(c, pl, in, interactive, iterDepth);
     else if (strcmp(d, "call") == 0) {

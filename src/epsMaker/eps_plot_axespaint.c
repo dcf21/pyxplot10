@@ -99,8 +99,8 @@ void eps_plot_LabelAlignment(double theta_pinpoint, int *HALIGN, int *VALIGN) {
 //! \param [in] a - The axis to draw
 //! \param [in] xyz - The direction of the axis: 0 for x, 1 for y, 2 for z
 //! \param [in] CP2 - Unused
-//! \param [in] Lr - If true, tick labels are placed on the right-hand side of the axis, when viewed from its start;
-//! otherwise on the left
+//! \param [in] Lr - If true, tick labels are placed on the left-hand side of the axis, when looking along it from its
+//! start; otherwise on the right
 //! \param [in] x1 - The x coordinate of the start of the axis, in postscript points
 //! \param [in] y1 - The y coordinate of the start of the axis, in postscript points
 //! \param [in] z1 - The depth of the start of the axis, for 3D plots, or NULL
@@ -417,14 +417,6 @@ static void swapChars(unsigned char *array, const int A, const int B) {
     array[B] = tmp;
 }
 
-//! eps_plot_axespaint - Draw all of the axes of a graph
-//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
-//! \param [in] origin_x - The x coordinate of the bottom-left corner of the graph, in postscript points
-//! \param [in] origin_y - The y coordinate of the bottom-left corner of the graph, in postscript points
-//! \param [in] width - The width of the graph, in postscript points
-//! \param [in] height - The height of the graph, in postscript points
-//! \param [in] zdepth - The depth of the graph, in postscript points, for 3D plots
-//! \param [in] pass - For 3D plots, zero to draw the axes at the back of the plot (before the data), or one to draw
 //! eps_plot_setAxesStyle - Set the color and line width for painting axes and color scales, which are drawn in the
 //! color set with "set axescolor"
 //! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
@@ -453,6 +445,14 @@ void eps_plot_setAxesStyle(EPSComm *x, withWords *ww) {
     if (eps_core_isVisible(x)) eps_core_SetLinewidth(x, EPS_AXES_LINEWIDTH * EPS_DEFAULT_LINEWIDTH, 1, 0.0);
 }
 
+//! eps_plot_axespaint - Draw all of the axes of a graph
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] origin_x - The x coordinate of the bottom-left corner of the graph, in postscript points
+//! \param [in] origin_y - The y coordinate of the bottom-left corner of the graph, in postscript points
+//! \param [in] width - The width of the graph, in postscript points
+//! \param [in] height - The height of the graph, in postscript points
+//! \param [in] zdepth - The depth of the graph, in postscript points, for 3D plots
+//! \param [in] pass - For 3D plots, zero to draw the axes at the back of the plot (before the data), or one to draw
 //! those at the front (after the data). 2D plots draw all their axes in pass one.
 
 void eps_plot_axespaint(EPSComm *x, const double origin_x, const double origin_y, const double width,

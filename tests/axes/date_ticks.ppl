@@ -1,0 +1,99 @@
+# Axes which show times and dates must have ticks at the instants when the labels change, such as midnight, or the start
+# of the month, and each must be labelled with the time or date which starts at that instant.
+load "testlib.ppl"
+set term eps
+set nokey
+set noytics
+set samples 3
+set size ratio 0.1
+W = 14
+set width W
+
+# The date at midnight at the start of a day
+day(y, m, d) = time.fromCalendar(y, m, d, 0, 0, 0)
+
+nfig = 0
+
+# Draw an axis which shows dates between <a> and <b>, and check its labels. <fmt> is the format of the dates, without any
+# spaces. The labels are also printed.
+subroutine check(fmt, a, b) {
+ global nfig
+ nfig = nfig + 1
+ set output "fig%d.eps" % (nfig)
+ set xrange [a:b]
+ plot 0.5
+ t0 = a.toUnix()
+ t1 = b.toUnix()
+ tol = abs(t1 - t0) / 1e4
+ names = []
+ foreach item in axisLabels("fig%d.eps" % (nfig)) {
+  names = names + [item[2]]
+  # The position of the tick is recorded to the nearest hundredth of a point
+  t = t0 + (t1 - t0) * item[0] / (W / 2.54 * 72)
+  now = time.fromUnix(t + tol).str(fmt)
+  before = time.fromUnix(t - tol).str(fmt)
+  assert (now == item[2]) "%s: tick labelled %s is at %s" % (fmt, item[2], now)
+  assert (before != now) "%s: the tick labelled %s is not where the label changes" % (fmt, item[2])
+ }
+ assert (names.len() >= 2) "%s: too few labels" % (fmt)
+ print names
+}
+
+set xformat "%s" % (time.fromUnix(x).toYear())
+call check("%Y", day(2012, 1, 1), day(2032, 1, 1))
+call check("%Y", day(2012, 5, 3), day(2212, 7, 1))
+call check("%Y", day(2012, 5, 3), day(2015, 7, 1))
+
+set xformat "%s %s" % (time.fromUnix(x).toMonthName()[:3], time.fromUnix(x).toYear())
+call check("%b%Y", day(2012, 1, 12), day(2014, 1, 12))
+call check("%b%Y", day(2012, 2, 1), day(2012, 6, 1))
+call check("%b%Y", day(2012, 2, 1), day(2062, 6, 1))
+
+set xformat "%s/%02d/%s" % (time.fromUnix(x).toDayOfMonth(), time.fromUnix(x).toMonthNum(), time.fromUnix(x).toYear())
+call check("%d/%m/%Y", day(2012, 1, 20), day(2012, 3, 1))
+
+set xformat time.fromUnix(x).str("%d %b %Y")
+call check("%d%b%Y", day(2012, 1, 1), day(2012, 1, 5))
+call check("%d%b%Y", day(2012, 1, 1), day(2013, 2, 5))
+
+# The axis may be reversed
+call check("%d%b%Y", day(2012, 3, 1), day(2012, 1, 1))
+
+set xformat "%s" % (time.fromUnix(x).str("%a %d %b"))
+call check("%a%d%b", day(2012, 1, 6), day(2012, 1, 13))
+
+set xformat "%02d:%02d" % (time.fromUnix(x).toHour(), time.fromUnix(x).toMinute())
+call check("%H:%M", day(2012, 1, 6), day(2012, 1, 7))
+call check("%H:%M", time.fromUnix(1e9), time.fromUnix(1e9 + 3000))
+
+# Hours of a twelve-hour clock should be marked at multiples of three, and not at hours 1, 4, 7, 10
+set xformat "%s" % (time.fromUnix(x).str("%I %p"))
+call check("%I%p", day(2012, 1, 6), day(2012, 1, 7))
+
+# The number of seconds is not an integer
+set xformat "%02d:%02d:%02d" % (time.fromUnix(x).toHour(), time.fromUnix(x).toMinute(), time.fromUnix(x).toSecond())
+call check("%H:%M:%S", time.fromUnix(1e9), time.fromUnix(1e9 + 200))
+
+# The start and end of daylight-saving time
+set timezone "Europe/London"
+set xformat "%s" % (time.fromUnix(x).str("%d %b %H:%M"))
+call check("%d%b%H:%M", time.fromUnix(1332590400), time.fromUnix(1332590400 + 86400))
+call check("%d%b%H:%M", time.fromUnix(1351339200), time.fromUnix(1351339200 + 86400))
+set timezone "UTC"
+
+# Other calendars
+set xformat "%s" % (time.fromUnix(x).str("%d %b %Y"))
+set calendar out islamic
+call check("%d%b%Y", time.fromUnix(1.3e9), time.fromUnix(1.3e9 + 86400 * 50))
+set calendar out hebrew
+call check("%d%b%Y", time.fromUnix(1.3e9), time.fromUnix(1.3e9 + 86400 * 50))
+set xformat "%s" % (time.fromUnix(x).toYear())
+call check("%Y", time.fromUnix(1.3e9), time.fromUnix(1.3e9 + 86400 * 5000))
+
+# In September 1752, the days from the 3rd to the 13th did not exist in Britain
+set calendar out british
+set xformat "%s" % (time.fromUnix(x).str("%d %b %Y"))
+call check("%d%b%Y", time.fromUnix(-6857740800 - 86400 * 9), time.fromUnix(-6857740800 + 86400 * 12))
+
+# The label on 14th September would overlap the one on 1st September, so is left out, but that on the 20th should remain
+call check("%d%b%Y", time.fromUnix(-6857740800 - 86400 * 13), time.fromUnix(-6857740800 + 86400 * 17))

@@ -1240,35 +1240,73 @@ plot [-pi:2*pi] sin(x)
 
 \noindent\centerline{\includegraphics[width=8cm]{examples/eps/ex_axistics2}}
 
-Note that where possible, Pyxplot intelligently changes the positions along
-axes where it places the ticks to reflect significant points in the chosen
-labelling system.  The extent to which this is possible depends on the format
-string supplied. It is generally easier when continuous-varying numerical
-values are substituted into strings, rather than discretely-varying values or
-strings. Thus, rather than
+Note that Pyxplot chooses where to place the ticks along axes to reflect
+significant points in the chosen labelling system. In the example above, they
+are placed at simple multiples and fractions of $\pi$.
 
-\begin{dontdo}
-set xformat "\%d"\%(floor(x))
-\end{dontdo}
+\subsubsection{Time axes, and other labels which change in steps}
+\label{sec:time_axes}
+\index{time axes}\index{dates!axes}
 
-\noindent the following is preferred
+The labels along some axes change in discrete steps, rather than continuously.
+For example, if an axis shows time, but is labelled only with the day of the
+month, then each label applies to a period of 24~hours. Labels may also count
+through cycles, as minutes do from 0 to~59. On such axes, Pyxplot places ticks
+at the exact points where the labels change, and chooses ticks which divide
+cycles into natural parts, such as every 15~minutes, every six hours or every
+three months. The commands
+\begin{verbatim}
+set xformat "%s"%(time.fromUnix(x).str("%d %b %Y"))
+set xrange [time.fromCalendar(2012,1,1,0,0,0): \
+            time.fromCalendar(2013,1,1,0,0,0)]
+\end{verbatim}
+produce an axis which shows the dates in the year 2012, with labels at the
+start of certain months. If the range were reduced to a few weeks, then they
+would be at the starts of certain days.
 
-\begin{dodo}
-set xformat "\%d"\%(x)
-\end{dodo}
+Time axes are ordinary axes whose values are Unix times: the number of seconds
+since midnight on 1st~January 1970, without units. The dummy variable {\tt x}
+in the format must be converted into a date using {\tt time.fromUnix(x)}. Dates
+may be supplied directly in the following places, where they are converted into
+Unix times automatically:
+\begin{itemize}
+\item The ranges of axes, in the {\tt set xrange} and {\tt plot} commands.
+\item The data plotted, where a {\tt using} expression may be a date such as {\tt time.fromCalendar(\$1,\$2,\$3,0,0,0)}.
+\item The positions of ticks in the {\tt set xtics} command, and of labels and arrows.
+\end{itemize}
+Intervals between ticks are in seconds, so that {\tt set xtics 86400} places a
+tick every day.
 
-\noindent and rather than
+Any method of turning dates into strings may be used in the format; see
+Section~\ref{sec:time_series}. The following examples are all suitable:
+\begin{verbatim}
+set xformat "%s"%(time.fromUnix(x).str("%H:%M"))
+set xformat "%s"%(time.fromUnix(x).toDayWeekName())
+set xformat "%d/%d"%(time.fromUnix(x).toDayOfMonth(), \
+                     time.fromUnix(x).toMonthNum())
+\end{verbatim}
+Dates are displayed in the calendar and time zone which were selected, using
+the {\tt set calendar} and {\tt set timezone} commands, when the graph was
+plotted.
 
-\begin{dontdo}
-set xformat "\%s"\%date.str()
-\end{dontdo}
+There is nothing special about dates: Pyxplot evaluates the labels at many
+points along the axis, and looks for changes in any numbers, names of months
+and days, and other text within them. Ticks are placed in the same way on any
+axis whose labels change in steps, or repeat:
+\begin{verbatim}
+set xformat "%d:%02d"%(x/60,x%60)    # Minutes and seconds
+set xformat "%d$^\circ$"%(x%360)     # Angles which wrap around
+set xformat "%s"%(["Low","High"][floor(x)])  # Text
+\end{verbatim}
 
-\noindent the following is preferred
-
-\begin{dodo}
-set xformat "\%d/\%02d/\%d"\%(date.toDayOfMonth(), $\backslash$\newline
-date.toMonthNum(), date.toYear())
-\end{dodo}
+If the automatic choice of ticks is not suitable, they may be placed manually
+using the {\tt set xtics} command (see above). Two points should be borne in
+mind when writing formats. First, labels are shown at the point where a step
+occurs: if the format shows only the year, then the label 2012 is placed at the
+start of that year, not in the middle of it. Secondly, formats are evaluated
+when the graph is drawn. If a format uses any variables besides the dummy
+variable, then they must still exist at that time. In multiplot mode, this
+includes each later occasion when the canvas is redrawn.
 
 \subsubsection{Changing the slant of axis labels}
 

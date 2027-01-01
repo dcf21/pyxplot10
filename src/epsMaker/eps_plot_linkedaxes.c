@@ -54,6 +54,7 @@
 #include "userspace/unitsArithmetic.h"
 #include "userspace/unitsDisp.h"
 
+#include "epsMaker/canvasDraw.h"
 #include "epsMaker/eps_comm.h"
 #include "epsMaker/eps_core.h"
 #include "epsMaker/eps_plot_canvas.h"
@@ -102,7 +103,8 @@ void eps_plot_LinkedAxisBackPropagate(EPSComm *x, pplset_axis *source) {
         {
             item = x->itemlist->first;
             while ((item != NULL) && ((item->id) < source->LinkedAxisCanvasID)) item = item->next;
-            if ((item == NULL) || (item->id != source->LinkedAxisCanvasID) || (item->type != CANVAS_PLOT) ||
+            if ((item == NULL) || (item->id != source->LinkedAxisCanvasID) ||
+                ((item->type != CANVAS_PLOT) && (item->type != CANVAS_AXIS)) ||
                 (item->XAxes == NULL) || (item->YAxes == NULL) || (item->ZAxes == NULL)) {
                 break;
             }
@@ -147,6 +149,25 @@ void eps_plot_LinkedAxisBackPropagate(EPSComm *x, pplset_axis *source) {
         source = target;
     }
     return;
+}
+
+//! tickingWithinItem - Decide the range and ticks of an axis, which may be part of a different canvas item from the one
+//! which is currently being drawn. Use the settings of the item which it is part of, e.g. to select a calendar. If the
+//! axis is not in use on that item, it still needs a range, because another axis is linked to it.
+//! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] axis - The axis
+//! \param [in] linkedto - The axis which it is linked to, or NULL
+
+static void tickingWithinItem(EPSComm *x, pplset_axis *axis, pplset_axis *linkedto) {
+    canvas_item *const old = x->current;
+    canvas_item *item = x->itemlist->first;
+    while ((item != NULL) && (item->id != axis->canvas_id)) item = item->next;
+    if (item != NULL) canvas_selectItem(x, item);
+    const unsigned char active = axis->FinalActive;
+    axis->FinalActive = 1;
+    eps_plot_ticking(x, axis, x->current->settings.AxisUnitStyle, linkedto);
+    axis->FinalActive = active;
+    canvas_selectItem(x, old);
 }
 
 // Loop through all of the axes on a single plot item, and decide its range. If
@@ -230,13 +251,13 @@ void eps_plot_LinkedAxisForwardPropagate(EPSComm *x, pplset_axis *axis, int mode
                 }
                 break;
             }
-            // Warn about a link to a multiplot item which is not a plot, once
-            if (item->type != CANVAS_PLOT) {
+            // Warn about a link to a multiplot item which is neither a plot nor an axis, once
+            if ((item->type != CANVAS_PLOT) && (item->type != CANVAS_AXIS)) {
                 // Warn only once, on the first link of the chain
                 if ((IterDepth == 1) && (mode == 0)) {
                     ppl_snprintfTrunc(
                             msg, sizeof(msg),
-                            "Axis %c%d of plot %d is linked to axis %c%d of plot %d, but this canvas item is not a plot.",
+                            "Axis %c%d of plot %d is linked to axis %c%d of plot %d, but this canvas item does not have axes.",
                             "xyzc"[target->xyz], target->axis_n, target->canvas_id, "xyzc"[target->LinkedAxisToXYZ],
                             target->LinkedAxisToNum, target->LinkedAxisCanvasID);
                     ppl_warning(&x->c->errcontext, ERR_GENERIC, msg);
@@ -266,7 +287,7 @@ void eps_plot_LinkedAxisForwardPropagate(EPSComm *x, pplset_axis *axis, int mode
     }
     // Decide the range of the axis at the end of the chain
     if ((mode == 1) && (!target->RangeFinalised)) {
-        eps_plot_ticking(x, target, x->current->settings.AxisUnitStyle, NULL);
+        tickingWithinItem(x, target, NULL);
         if (*x->status) return;
     }
     IterDepth -= 2;
@@ -283,7 +304,8 @@ void eps_plot_LinkedAxisForwardPropagate(EPSComm *x, pplset_axis *axis, int mode
             {
                 item = x->itemlist->first;
                 while ((item != NULL) && (item->id) < target->LinkedAxisCanvasID) item = item->next;
-                if ((item == NULL) || (item->id != target->LinkedAxisCanvasID) || (item->type != CANVAS_PLOT) ||
+                if ((item == NULL) || (item->id != target->LinkedAxisCanvasID) ||
+                    ((item->type != CANVAS_PLOT) && (item->type != CANVAS_AXIS)) ||
                     (item->XAxes == NULL) || (item->YAxes == NULL) || (item->ZAxes == NULL)) {
                     break;
                 }
@@ -343,7 +365,7 @@ void eps_plot_LinkedAxisForwardPropagate(EPSComm *x, pplset_axis *axis, int mode
                 target->AxisTurnings = source->AxisTurnings;
             }
             target->RangeFinalised = 1;
-            eps_plot_ticking(x, target, x->current->settings.AxisUnitStyle, source);
+            tickingWithinItem(x, target, source);
         }
         source = target;
     }
@@ -443,10 +465,7 @@ int eps_plot_LinkedAxisLinkUsing(EPSComm *X, pplset_axis *out, const pplset_axis
             goto FAIL;
         }
         // The first value sets the units of the axis
-        if (!out->DataUnitSet) {
-            out->DataUnit = *outVal;
-            out->DataUnitSet = 1;
-        }
+        if (!out->DataUnitSet) pplaxis_setDataUnit(out, outVal);
         // All values must have the same units
         if (!ppl_unitsDimEqual(&out->DataUnit, outVal)) {
             ppl_snprintfTrunc(msg, sizeof(msg), "Error encountered whilst evaluating axis linkage expression: %s",
@@ -796,10 +815,7 @@ void eps_plot_LinkUsingBackPropagate(EPSComm *x, const double val, pplset_axis *
                 target->MaxUsedSet = 1;
             }
             // Copy the units of the value
-            if (source->DataUnitSet) {
-                target->DataUnit = *VarVal;
-                target->DataUnitSet = 1;
-            }
+            if (source->DataUnitSet) pplaxis_setDataUnit(target, VarVal);
         }
     }
 

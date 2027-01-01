@@ -28,6 +28,8 @@
 void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, double UnitMultiplier, unsigned char *AutoTicks,
                            pplset_axis *linkedto);
 
+int eps_plot_ticking_parseFormat(const char *format, int *start, int *CommaPositions, int *NArgs, int *close, int MaxArgs);
+
 void eps_plot_ticking_factorise(int in, int *out, int MaxFactors, int FactorMax, int *NFactors);
 
 #endif

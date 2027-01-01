@@ -1,0 +1,67 @@
+# ex_ruler.ppl
+#
+# The code in this file is part of Pyxplot
+# <http://www.pyxplot.org.uk>
+#
+# Copyright (C) 2006-2027 Dominic Ford <coders@pyxplot.org.uk>
+#               2008-2013 Ross Church
+#
+# $Id$
+#
+# Pyxplot is free software; you can redistribute it and/or modify it under the
+# terms of the GNU General Public License as published by the Free Software
+# Foundation; either version 3 of the License, or (at your option) any later
+# version.
+#
+# You should have received a copy of the GNU General Public License along with
+# Pyxplot; if not, write to the Free Software Foundation, Inc., 51 Franklin
+# Street, Fifth Floor, Boston, MA  02110-1301, USA
+
+# ----------------------------------------------------------------------------
+
+# This script produces a figure for the Pyxplot Users' Guide
+
+# Call common initialisation script
+reset
+title = "ex_ruler"
+load "examples/fig_init.ppl"
+
+# BEGIN
+set multiplot
+set nodisplay
+
+# A ruler, marked in centimetres along one edge and inches along the other. The
+# second axis is linked to the first, and so has the same range.
+box from -0.4,0 to 12.4,2.4 with fillcolor grey90
+set unit of length cm
+set xtics outward 0*unit(cm), 1*unit(cm)
+set mxtics outward 0*unit(cm), 0.1*unit(cm)
+set xformat "%.0f"%(x/unit(cm))
+axis item 2 [0*unit(cm):12*unit(cm)] from 0,2.4 to 12,2.4
+set axis x linked item 2 x
+set axis x top
+set xtics outward 0*unit(cm), 1*unit(inch)
+set mxtics outward 0*unit(cm), 0.125*unit(inch)
+set xformat "%.0f"%(x/unit(inch))
+axis item 3 from 0,0 to 12,0
+text "cm" at 11.3,1.5 halign right
+text "inches" at 11.3,0.7 halign right
+
+# A number line, which shows the range -2 < x <= 3
+set axis x notlinked bottom
+set axis x twowayarrow
+set xformat auto
+set xtics both -4, 1
+set nomxtics
+set xlabel "$x$"
+axis [-5:5] from 0,-2 to 12,-2
+line from 3.6,-2 to 9.6,-2 with linewidth 5 color red
+circle at 3.6,-2 radius 0.12 with linewidth 2 color red fillcolor white
+circle at 9.6,-2 radius 0.12 with linewidth 2 color red fillcolor red
+set display
+refresh
+# END
+
+# Call common cleanup script
+load "examples/fig_end.ppl"
+

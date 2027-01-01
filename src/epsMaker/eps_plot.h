@@ -22,6 +22,7 @@
 #ifndef _PPL_EPS_PLOT_H
 #define _PPL_EPS_PLOT_H 1
 
+#include "canvasItems.h"
 #include "coreUtils/list.h"
 #include "expressions/expCompile.h"
 #include "settings/settings.h"
@@ -37,6 +38,9 @@ int eps_plot_WithWordsCheckUsingItemsDimLess(ppl_context *c, const withWords *ww
 
 void eps_plot_projectCubeCorners(const EPSComm *x, double origin_x, double origin_y, double width, double height,
                                  double zdepth, double *data);
+void eps_plot_initAxes(const EPSComm *x, const double *ScreenSize, const double *ScreenBearing);
+int eps_plot_setAxisRange(const EPSComm *x, pplset_axis *axis, const canvas_plotrange *pr);
+int eps_plot_YieldUpAxisText(EPSComm *x, pplset_axis *axis);
 void eps_plot_ReadAccessibleData(EPSComm *x);
 void eps_plot_SampleFunctions(EPSComm *x);
 void eps_plot_DecideAxisRanges(EPSComm *x);

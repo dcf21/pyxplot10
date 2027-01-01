@@ -163,6 +163,20 @@
        "page".
      - If Ghostview was not found when Pyxplot was configured, plot windows
        were given options in a format that newer versions of it do not accept.
+     - The ticks on axes showing times and dates, and any other labels which
+       change in discrete steps, were often in the wrong places, unevenly
+       spaced or missing. They are now placed where the steps occur.
+     - Dates could not be used to set the ranges of axes, or the positions of
+       ticks, arrows and labels.
+     - Axes with formats such as "%d"%(x) sometimes gave adjacent ticks the
+       same label, or had stray minor ticks close to zero.
+     - Axes which were linked to an axis which was not in use had a range of
+       zero.
+     - No more than 100 ticks were placed on axes whose tick spacing was set
+       with the "set xtics" command.
+     - The replot command could be used on items which are not plots.
+     - Changing calendar or time zone altered the dates on items which were
+       already on a multiplot canvas.
    - Objects can now be drawn in colors which are partially transparent. The
      functions rgb(), cmyk(), hsb() and gray() take an optional final argument,
      which is the opacity of the color, e.g. rgb(1,0,0,0.5). PNG images which
@@ -202,6 +216,8 @@
      more than 4096 data points sum their residuals in blocks, so their
      results may differ in the last digits from earlier versions, but do not
      depend on the number of cores used.
+   - New command: axis, which draws standalone axes, such as rulers, number
+     lines and timelines.
 
 2012 Sep 19: Pyxplot 0.9.2
    - Version 0.9.2 corrects a large number of minor bugs.

@@ -53,6 +53,9 @@ eps_arrow.c, eps_arrow.h
     Draws arrow and line canvas items, and provides the arrow-drawing routine
     used elsewhere.
 
+eps_axis.c, eps_axis.h
+    Draws standalone axes, which are added to the canvas by the axis command.
+
 eps_box.c, eps_box.h
     Draws box canvas items.
 
@@ -143,6 +146,10 @@ eps_plot_ticking_auto2.c, eps_plot_ticking_auto2.h
 eps_plot_ticking_auto3.c, eps_plot_ticking_auto3.h
     Places ticks on an axis linked to another axis of the same length, by
     copying that axis's ticks.
+
+eps_plot_ticking_steps.c, eps_plot_ticking_steps.h
+    Places ticks automatically on axes whose labels change in discrete steps,
+    such as times and dates, at the points where the steps occur.
 
 eps_point.c, eps_point.h
     Draws point canvas items, with their labels.

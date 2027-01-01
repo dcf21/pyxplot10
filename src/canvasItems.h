@@ -46,6 +46,7 @@
 #define CANVAS_POINT   22009
 #define CANVAS_POLYGON 22010
 #define CANVAS_TEXT    22011
+#define CANVAS_AXIS    22012
 
 typedef struct canvas_plotrange {
     double min, max;
@@ -98,6 +99,13 @@ typedef struct canvas_item {
     ppllabel_object *label_list;
     struct canvas_item *next, *prev;
 
+    // The calendars and timezone which were in use when this item was created, and are used whenever it is drawn
+    int CalendarIn, CalendarOut;
+    char *timezone;
+
+    // Parameters which define standalone axes: which axis is drawn; x=0, y=1, z=2
+    int axisXYZ, axisNum;
+
     // Parameters which can be used to define ellipses
     double x1, y1, x2, y2, xc, yc, xf, yf, a, b, ecc, slr, arcfrom,
             arcto; // Parameters which can be used to define ellipses
@@ -131,6 +139,7 @@ int ppl_directive_undelete(ppl_context *c, const parserLine *pl, const parserOut
 int ppl_directive_move(ppl_context *c, const parserLine *pl, const parserOutput *in, int interactive, int iterDepth);
 int ppl_directive_swap(ppl_context *c, const parserLine *pl, const parserOutput *in, int interactive, int iterDepth);
 int ppl_directive_arrow(ppl_context *c, parserLine *pl, parserOutput *in, int interactive, int iterDepth);
+int ppl_directive_axis(ppl_context *c, parserLine *pl, parserOutput *in, int interactive, int iterDepth);
 int ppl_directive_box(ppl_context *c, parserLine *pl, parserOutput *in, int interactive, int iterDepth);
 int ppl_directive_circle(ppl_context *c, parserLine *pl, parserOutput *in, int interactive, int iterDepth);
 int ppl_directive_ellipse(ppl_context *c, const parserLine *pl, parserOutput *in, int interactive, int iterDepth);

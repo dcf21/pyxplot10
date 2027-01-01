@@ -1,0 +1,38 @@
+# test: mode=stdin
+# Mistakes in the axis command are reported as errors
+set term eps
+set output "test.eps"
+set multiplot
+axis from 0, 0
+axis q from 0, 0 to 1, 1
+axis [0:1] [0:1] from 0, 0 to 1, 1
+axis [1 * unit(m):2 * unit(s)] from 0, 0 to 1, 1
+axis [time.now():3 * unit(m)] from 0, 0 to 1, 1
+axis from 1 * unit(s), 0 to 1, 1
+axis from 0, 0 to 1, 1 with points
+list
+
+# Standalone axes are not graphs, so cannot have more datasets plotted on them
+axis item 30 from 0, 0 to 5, 0
+replot item 30 x
+
+# Axes which are linked to things which do not exist
+set axis x linked item 99 x
+axis item 31 from 0, 1 to 5, 1
+text item 32 "Hello" at 0, 2
+set axis x linked item 32 x
+axis item 33 from 0, 3 to 5, 3
+delete 31, 33
+set axis x notlinked
+
+# The units of each end of the range must match, even if only one is given in the axis command
+set xrange [1 * unit(s):2 * unit(s)]
+axis item 34 [3 * unit(m):] from 0, 4 to 5, 4
+delete 34
+set xrange [*:*]
+
+# An error in a format expression is only reported once each time the axis is drawn, not for every tick
+set xformat "%s" % (x.nosuchmethod())
+axis item 35 from 0, 5 to 5, 5
+set xformat 5 + x
+axis item 36 from 0, 5 to 5, 5

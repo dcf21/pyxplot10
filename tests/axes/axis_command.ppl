@@ -1,0 +1,158 @@
+# The axis command, which draws standalone axes on the canvas
+load "testlib.ppl"
+set term eps
+set multiplot
+set nodisplay
+set nokey
+
+# Redraw the canvas, and print the positions of all of the labels on it, in centimetres relative to the first label
+subroutine show_canvas(name) {
+ set output "test.eps"
+ set display
+ refresh
+ set nodisplay
+ print name
+ labels = axisLabels("test.eps")
+ foreach item in labels {
+  # Round distances explicitly, so that zero is never written as -0.0
+  xpos = floor((item[0] - labels[0][0]) / 72 * 25.4 + 0.5) / 10
+  ypos = floor((item[1] - labels[0][1]) / 72 * 25.4 + 0.5) / 10
+  print " %s (%.1f,%.1f)" % (item[2], xpos, ypos)
+ }
+}
+
+# Axes in different directions
+axis [0:4] from 0, 0 to 10, 0
+call show_canvas("horizontal")
+clear
+axis y [0:4] from 0, 0 to 0, 10
+call show_canvas("vertical")
+clear
+axis [0:4] from 10, 10 to 0, 0
+call show_canvas("diagonal")
+clear
+
+# The reversed direction puts labels on the other side, as does the option top. Show labels from both for comparison.
+axis [0:2] from 0, 0 to 10, 0
+axis [0:2] from 10, 0 to 0, 0
+set axis x top
+axis [0:2] from 0, 0 to 10, 0
+set axis x bottom
+call show_canvas("sides")
+clear
+
+# An axis has the settings which are in force when it is created
+set x3label "Speed"
+set x3range [0:3]
+axis x3 from 0, 0 to 10, 0
+set x3label "Another label"
+set x3range [0:5]
+call show_canvas("settings")
+clear
+unset x3label
+unset x3range
+
+# An axis which is not displayed on graphs can still be drawn
+set axis x4 invisible
+axis x4 [0:1] from 0, 0 to 10, 0
+call show_canvas("x4")
+clear
+
+# Units, and a list of ticks
+axis [0 * unit(cm):30 * unit(cm)] from 0, 0 to 10, 0
+call show_canvas("units")
+set xtics ("a" 1, "b" 2)
+axis item 1 [0:3] from 0, 0 to 10, 0
+call show_canvas("list of ticks")
+set xtics auto
+clear
+
+# An axis of a graph linked to a standalone axis
+axis item 1 [2:6] from 0, 10 to 10, 10
+set axis x linked item 1 x
+plot item 2 x
+call show_canvas("graph linked to axis")
+clear
+set axis x notlinked
+
+# A standalone axis linked to a graph. It should show the range of the data.
+plot item 1 '--' using 1:2
+12 1
+18 2
+END
+set axis y linked item 1 x
+axis item 2 y from 20, 0 to 20, 10
+call show_canvas("axis linked to graph")
+clear
+set axis y notlinked
+
+# Standalone axes linked to each other by a function; the second shows the temperature in Fahrenheit
+axis item 1 [0:100] from 0, 0 to 10, 0
+set axis x linked item 1 x using (x * 1.8 + 32)
+axis item 2 from 0, 2 to 10, 2
+call show_canvas("linked using a function")
+# Changing the range of the first also changes the second
+set axis x notlinked
+axis item 1 [0:10] from 0, 0 to 10, 0
+call show_canvas("new range")
+clear
+
+# An axis linked to one which is not otherwise in use, and to an item which is drawn later
+axis item 1 [0:10] from 0, 0 to 10, 0
+set axis x linked item 1 y3
+axis item 2 from 0, 2 to 10, 2
+set axis x linked item 4 x
+axis item 3 from 0, 4 to 10, 4
+set axis x notlinked
+axis item 4 [1:3] from 0, 6 to 10, 6
+call show_canvas("linked to unused and later axes")
+clear
+
+# Each item uses the calendar which was in force when it was drawn
+set xformat "%s" % (time.fromUnix(x).str("%Y"))
+t1 = time.fromCalendar(2010, 12, 31, 0, 0, 0)
+t2 = time.fromCalendar(2014, 12, 31, 0, 0, 0)
+axis item 1 [t1:t2] from 0, 0 to 10, 0
+set calendar output hebrew
+axis item 2 [t1:t2] from 0, 2 to 10, 2
+set axis x2 linked item 1 x
+set x2format "%s" % (time.fromUnix(x).str("%Y"))
+set calendar output islamic
+axis item 3 x2 from 0, 4 to 10, 4
+set calendar output gregorian
+call show_canvas("calendars")
+print t1
+set xformat auto
+clear
+
+# Listing, moving, deleting and restoring axes
+axis [0:1] from 0, 0 to 5, 0 with color red linewidth 2
+axis item 7 y2 [*:3 * unit(s)] 1, 2 to 1, 10
+axis x2 from 0, 1 to 2, 3
+move item 7 to 3, 4
+delete 1
+list
+undelete 1
+list
+call show_canvas("after undelete")
+clear
+
+# The word from is optional
+axis 0, 1 to 2, 3
+axis [0:1] 0, 1 to 2, 3
+axis z2 vector(0, 1) * unit(mm) to vector(2, 3)
+list
+clear
+
+# Variables and functions may still have the same name as the command
+axis = 3
+axis += 1
+print axis
+axis = [5, 6]
+axis[0] = 7
+axis.append(8)
+print axis
+axis(x) = x ** 2
+print axis(3)
+Ax = 3
+print Ax

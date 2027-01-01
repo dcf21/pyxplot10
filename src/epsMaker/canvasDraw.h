@@ -22,10 +22,12 @@
 #ifndef _CANVASDRAW_H
 #define _CANVASDRAW_H 1
 
+#include "canvasItems.h"
 #include "epsMaker/eps_comm.h"
 #include "userspace/context.h"
 
 void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, int iterDepth);
+void canvas_selectItem(EPSComm *x, canvas_item *item);
 void canvas_CallLaTeX(EPSComm *x);
 void canvas_MakeEPSBuffer(EPSComm *x);
 void canvas_EPSWrite(EPSComm *x);

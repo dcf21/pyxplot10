@@ -37,6 +37,7 @@ In addition to graphs, a range of other objects can be placed on graphics
 canvas:
 
 \begin{itemize}
+\item Axes which are not part of a graph, such as rulers, number lines and timelines (the \indcmdt{axis}).
 \item Rectangular boxes (the \indcmdt{box}).
 \item Circles and arcs (the {\tt arc} and \indcmdt{circle}s).
 \item Ellipses and elliptical arcs (the \indcmdt{ellipse}).
@@ -342,6 +343,7 @@ production of the hexagonal grid which forms the basis of the diagram.
 }
 
 \section{Linked axes and galleries of plots}
+\label{sec:multiplot_linked}
 
 In the previous chapter (Section~\ref{sec:linked_axes}), linked axes were
 introduced as a mechanism by which several axes on a single plot could be set
@@ -357,6 +359,8 @@ already on the multiplot canvas using syntax of the form:
 \begin{verbatim}
 set axis x2 linked item 2 x
 \end{verbatim}
+Item~2 may be either a plot, or an axis drawn with the \indcmdt{axis}
+(see Section~\ref{sec:axis_command}).
 
 A common reason for doing this is to produce galleries of side-by-side plots.
 The following series of commands would produce a $2\times2$ grid of plots, with
@@ -394,6 +398,90 @@ replot item 1 h(x)
 
 If no {\tt item} number is specified, then the \indcmdt{replot} acts by default
 upon the most recent plot to have been added to the multiplot canvas.
+
+\section{The {\tt axis} command}
+\label{sec:axis_command}
+\index{rulers}\index{number lines}\index{timelines}
+
+The \indcmdt{axis} draws a single axis, which is not part of a graph, between
+any two points on the canvas. It can be used to draw number lines, rulers,
+timelines, and scales alongside diagrams. Its simplest form is:
+\begin{verbatim}
+axis from 0,0 to 10,0
+\end{verbatim}
+This draws an axis which looks the same as the {\tt x}-axis would on a graph
+plotted with the current settings. All of the commands which configure the axes
+of graphs, described in Chapter~\ref{ch:plotting}, also apply to axes drawn in
+this way. These include {\tt set xrange}, {\tt set xlabel}, {\tt set xformat},
+{\tt set xtics}, {\tt set log x} and {\tt set axis x}. The settings which are
+used are those in force when the \indcmdt{axis} is issued.
+
+The settings of a different axis can be used by placing its name after the
+word {\tt axis}. As in the {\tt plot} command, a range may be given in square
+brackets, which overrides any range set using {\tt set xrange}:
+\begin{verbatim}
+set y2label "Height"
+axis y2 [0*unit(m):20*unit(m)] from 0,0 to 0,10
+\end{verbatim}
+If no range is set, and the axis is not linked to another, then it runs from
+$-10$ to~$10$. The value at the lower end of the range is placed at the point
+given after the word {\tt from}, and the value at the upper end of the range at
+the point given after the word {\tt to}. The axis may be drawn in any
+direction.
+
+The labels of {\tt x}-axes are placed on the right-hand side when looking along
+the axis from its start to its end: that is, they are below axes which are
+drawn from left to right. The labels of {\tt y}- and {\tt z}-axes are on the
+left-hand side, and so are to the left of axes which are drawn upwards. To move
+them to the other side, use {\tt set axis x top} or {\tt set axis y right}
+before drawing the axis. Ticks which are set to point {\tt outward} are on the
+same side as the labels, and ticks which point {\tt inward} are on the opposite
+side.
+
+The color and thickness of the axis may be set using the \indmodt{with}
+modifier. By default, they are those used for the axes of graphs, as set by
+{\tt set axescolor}:
+\begin{verbatim}
+axis [0:100] from 0,0 to 10,0 with color red linewidth 2
+\end{verbatim}
+Arrowheads may be added using the commands {\tt set axis x arrow}, {\tt set
+axis x twowayarrow} and {\tt set axis x reversearrow}. Options which only make
+sense on graphs, such as {\tt mirrored} and {\tt atzero}, are ignored, and axes
+which have been made {\tt invisible} are drawn regardless.
+
+Axes which are drawn with the \indcmdt{axis} can be linked to the axes of
+graphs, and to one another, as described in Section~\ref{sec:multiplot_linked}.
+
+\example{ex:ruler}{A ruler and a number line}{
+In this example we draw a ruler, which is marked in both centimetres and
+inches, and a number line which shows the range of values $-2<x\leq3$.
+\nlscf
+\input{examples/tex/ex_ruler_1.tex}
+\nlscf
+\centerline{\includegraphics[width=10cm]{examples/eps/ex_ruler}}
+}
+
+\example{ex:calendars}{Timelines in different calendars}{
+In this example we compare the calendars which Pyxplot supports (see
+Table~\ref{tab:calendars}), by drawing a series of parallel timelines. These
+are linked to one another, so that the range only needs to be set once. The
+ticks are placed automatically at the points where the days, months and years
+of each calendar begin, as described in Section~\ref{sec:time_axes}. Each axis
+is drawn using the calendar which was set when it was created.
+\nlscf
+The first set of timelines shows the month when Britain changed from the Julian
+to the Gregorian calendar. At its start, dates in the British calendar match
+those in the Julian calendar. At its end, they match those in the Gregorian
+calendar, eleven days having been skipped. The Papal and French calendars had
+changed in 1582, while the Russian and Greek calendars did not do so until the
+20th~century. The second set shows the numbering of the years in calendars
+which count from different epochs. Years in the Islamic calendar are around
+eleven days shorter than those in the other calendars.
+\nlscf
+\input{examples/tex/ex_calendars_1.tex}
+\nlscf
+\centerline{\includegraphics[width=\textwidth]{examples/eps/ex_calendars}}
+}
 
 \section{The {\tt polygon} command}
 

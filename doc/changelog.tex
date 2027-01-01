@@ -96,7 +96,16 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item Colors which depended on the variable {\tt c1} were not evaluated correctly for each contour of a contour map.
 \item The {\tt image} command did not accept both a width and a height.
 \item Each plot window that Pyxplot closed left a Ghostscript process running.
+\item The ticks on axes showing times and dates, and any other labels which change in discrete steps, were often in the wrong places, unevenly spaced or missing. They are now placed where the steps occur. See Section~\ref{sec:time_axes}.
+\item Dates could not be used to set the ranges of axes, or the positions of ticks, arrows and labels.
+\item Axes with formats such as {\tt "\%d"\%(x)} sometimes gave adjacent ticks the same label, or had stray minor ticks close to zero.
+\item Axes which were linked to an axis which was not in use had a range of zero.
+\item No more than 100 ticks were placed on axes whose tick spacing was set with the {\tt set xtics} command.
+\item The {\tt replot} command could be used on items which are not plots.
+\item Changing calendar or time zone altered the dates on items which were already on a multiplot canvas.
 \end{itemize}
+
+It also adds the \indcmdt{axis}, which draws standalone axes such as rulers, number lines and timelines. See Section~\ref{sec:axis_command}.
 
 \noindent Objects can now be drawn in colors which are partially transparent. The functions {\tt rgb()}, {\tt cmyk()}, {\tt hsb()} and {\tt gray()} take an optional final argument, which is the opacity of the color, e.g.\ {\tt rgb(1,0,0,0.5)}. PNG images which are partially transparent can be placed on multiplot canvases. Transparency is not supported by the PostScript language, so objects appear opaque in EPS and PS files in most software. See Section~\ref{sec:transparency}.
 

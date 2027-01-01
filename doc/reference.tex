@@ -191,6 +191,44 @@ assert version <  0.8  "This script is designed for Pyxplot 0.7"
 \end{verbatim}
 
 
+\section{axis}\indcmd{axis}
+
+\begin{verbatim}
+axis [ item <id> ] [ <axis> ] [ <range> ] [from] <vector> to <vector>
+     [ with { <option> } ]
+\end{verbatim}
+
+The \indcmdt{axis} draws a standalone axis, which is not part of a graph,
+between two points on a multiplot canvas. It can be used to draw rulers, number
+lines and timelines. The axis is drawn using the current settings of the axis
+named, for example {\tt y2}, or of the {\tt x}-axis if none is named. These
+include its range, label, format, ticks, and any other axis which it is linked
+to. If a range is given, then it overrides the range set using the {\tt set
+xrange} command. For example, the following would draw an axis
+$10\,\mathrm{cm}$ long, showing numbers between 0 and~5:
+
+\begin{verbatim}
+axis [0:5] from 0,0 to 10,0
+\end{verbatim}
+
+The labels of {\tt x}-axes are placed on the right-hand side, when looking along
+the axis from its start to its end, and those of {\tt y}- and {\tt z}-axes are on
+the left-hand side. The command {\tt set axis <axis> top}, or equivalently {\tt
+right}, moves them to the opposite side. The style modifiers \indkeyt{color},
+\indkeyt{linetype} and \indkeyt{linewidth} may be passed after the keyword {\tt
+with}.
+
+Other axes may be linked to an axis drawn with the \indcmdt{axis}, using the
+command {\tt set axis <axis> linked item <id> <axis>}, in the same way as they
+can be linked to the axes of a graph.
+
+All vector graphics objects placed on multiplot canvases receive unique
+identification numbers which count sequentially from one, and which may be
+listed using the {\tt list} command.  By reference to these numbers, they can
+be deleted and subsequently restored with the {\tt delete} and {\tt undelete}
+commands respectively.
+
+
 \section{box}\indcmd{box}
 
 \begin{verbatim}
@@ -2071,7 +2109,8 @@ dates are displayed or written on plots.  The available calendars are {\tt
 British}, {\tt French}, {\tt Greek}, {\tt Gregorian}, {\tt Hebrew}, {\tt
 Islamic}, {\tt Jewish}, {\tt Julian}, {\tt Muslim}, {\tt Papal} and {\tt
 Russian}, where {\tt Jewish} is an alias for {\tt Hebrew} and {\tt Muslim} is
-an alias for {\tt Islamic}.
+an alias for {\tt Islamic}. Dates on multiplot canvases are displayed in the
+calendar which was in use when each item was created.
 
 
 \subsection{clip}\indcmd{set clip}
@@ -3770,12 +3809,15 @@ set xformat "%s$\pi$"%(x/pi)
 plot [-pi:2*pi] sin(x)
 \end{verbatim}
 
-Note that where possible, Pyxplot intelligently changes the positions along
-axes where it places the ticks to reflect significant points in the chosen
-labelling system.  The extent to which this is possible depends upon the format
-string supplied. It is generally easier when continuous-varying numerical
-values are substituted into strings, rather than discretely-varying values or
-strings.
+Note that Pyxplot chooses where to place the ticks along axes to reflect
+significant points in the chosen labelling system. If the labels change in
+discrete steps, as times and dates do, then the ticks are placed where the
+steps occur. For example, the following displays Unix times as calendar dates,
+and places ticks at the starts of days, months or years:
+\begin{verbatim}
+set xformat "%s"%(time.fromUnix(x).str("%d %b %Y"))
+\end{verbatim}
+See Section~\ref{sec:time_axes} for more details.
 
 \subsection{xlabel}\indcmd{set xlabel}
 

@@ -8,3 +8,42 @@ approx(a, b) = (a == b) or (abs(a - b) <= 1e-9 * max(abs(a), abs(b)))
 
 # approxAbs(a, b, tol) - True if a and b differ by no more than tol
 approxAbs(a, b, tol) = abs(a - b) <= tol
+
+# replaceAll(s, a, b) - Replace every occurrence of the string <a> in the string <s> with the string <b>
+subroutine replaceAll(s, a, b) {
+ result = ""
+ first = true
+ foreach part in s.splitOn(a) {
+  if first { result = part; } else { result = result + b + part; }
+  first = false
+ }
+ return result
+}
+
+# axisLabels(filename) - Read the labels drawn on a canvas from the EPS file which was produced, in order to check those
+# on an axis. Returns a list of [x, y, label], where x and y are the position of each label in points, as passed to
+# the PostScript translate operator. Any spaces within labels are left out.
+subroutine axisLabels(filename) {
+ f = open(filename, "r")
+ labels = []
+ started = false
+ found = ""
+ foreach line in f.readlines() {
+  words = line.strip().split()
+  if (len(words) == 3) and (line.strip().endsWith("translate")) and (not started) {
+   xpos = types.number(words[0])
+   ypos = types.number(words[1])
+   started = true
+   found = ""
+  } else if started and line.strip().endsWith(" show") {
+   found = found + line.strip()[1:-6]
+  } else if started and (line.strip() == "grestore") {
+   # Slashes, colons and dots are written as octal codes
+   found = replaceAll(replaceAll(replaceAll(found, "\\57", "/"), "\\72", ":"), "\\56", ".")
+   if (found != "") { labels = labels + [[xpos, ypos, found]]; }
+   started = false
+  }
+ }
+ status = f.close()
+ return labels
+}

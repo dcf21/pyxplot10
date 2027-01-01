@@ -1311,6 +1311,9 @@ set calendar out Gregorian # does not apply to time.fromCalendar()
 set calendar in Julian out Gregorian   # change both
 show calendar              # show calendars currently being used
 \end{verbatim}
+The dates shown on graphs, and on other items placed on multiplot canvases, are
+displayed in the calendar which was in use when each item was created. Example~\ref{ex:calendars}
+uses this to compare the calendars with one another.
 
 \example{ex:tolstoy}{Calculating the date of Leo Tolstoy's birth}{
 The Russian novelist Leo Tolstoy was born on 28th~August~$1828$ and died on
@@ -1406,7 +1409,9 @@ now plot the resulting histogram, labelling the horizontal axis with the days
 of the week.  The commands used to achieve this will be introduced in
 Chapter~\ref{ch:plotting}. The major axis ticks along the horizontal axis are
 placed at daily intervals, and minor axis ticks are placed along the axis every
-quarter day, i.e.\ every six hours.
+quarter day, i.e.\ every six hours. If the {\tt set xtics} commands were
+omitted, then Pyxplot would choose where to place the ticks automatically, as
+described in Section~\ref{sec:time_axes}.
 \nlscf
 \input{examples/tex/ex_apachelog_2.tex}
 \nlscf

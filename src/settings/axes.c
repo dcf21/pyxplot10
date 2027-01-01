@@ -268,6 +268,17 @@ unsigned char pplaxis_cmpTics(const ppl_context *context, const pplset_tics *ta,
     return 1;
 }
 
+//! pplaxis_setDataUnit - Set the physical units of the data plotted against an axis to those of a given value. Dates are
+//! plotted as unix times, which are numbers without units.
+//! \param [out] axis - The axis
+//! \param [in] value - The value, which must be a number, a date or a boolean
+
+void pplaxis_setDataUnit(pplset_axis *axis, const pplObj *value) {
+    if (value->objType == PPLOBJ_NUM) axis->DataUnit = *value;
+    else pplObjNum(&axis->DataUnit, 0, value->real, 0);
+    axis->DataUnitSet = 1;
+}
+
 //! pplaxis_GetPosition - Return the fractional position along an axis at which a value should be plotted
 //! \param [in] xin - The value to locate on the axis
 //! \param [in] xa - The axis, or NULL to return <xin> unchanged

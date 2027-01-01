@@ -39,6 +39,7 @@ typedef struct CanvasTextItem {
 typedef struct EPSComm {
     ppl_context *c;
     int iterDepth;
+    const pplExpr *FailedFormatExp; // The most recent axis format expression to fail, whose error was reported
     canvas_itemlist *itemlist;
     canvas_item *current;
     double bb_left, bb_right, bb_top, bb_bottom;

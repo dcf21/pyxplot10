@@ -50,6 +50,7 @@
 #include "epsMaker/canvasDraw.h"
 #include "epsMaker/dvi_read.h"
 #include "epsMaker/eps_arrow.h"
+#include "epsMaker/eps_axis.h"
 #include "epsMaker/eps_box.h"
 #include "epsMaker/eps_circle.h"
 #include "epsMaker/eps_ellipse.h"
@@ -192,6 +193,9 @@ static char *GHOSTSCRIPT_TRANSPARENT_FLAGS =
 
 // Table of the functions we call for each phase of the canvas drawing process for different object types
 static void (*ArrowHandlers[])(EPSComm *) = {NULL, NULL, NULL, NULL, NULL, eps_arrow_RenderEPS, NULL};
+static void (*AxisHandlers[])(EPSComm *) = {eps_axis_ReadAccessibleData, NULL, eps_axis_DecideAxisRanges,
+                                            eps_axis_YieldUpText,        NULL, eps_axis_RenderEPS,
+                                            NULL};
 static void (*BoxHandlers[])(EPSComm *) = {NULL, NULL, NULL, NULL, NULL, eps_box_RenderEPS, NULL};
 static void (*CircHandlers[])(EPSComm *) = {NULL, NULL, NULL, NULL, NULL, eps_circ_RenderEPS, NULL};
 static void (*EllpsHandlers[])(EPSComm *) = {NULL, NULL, NULL, NULL, NULL, eps_ellps_RenderEPS, NULL};
@@ -229,6 +233,19 @@ static int viewerIsGhostview(const pplset_terminal *term) {
     return (end - name == 2) && (strncmp(name, "gv", 2) == 0);
 }
 
+//! canvas_selectItem - Make an item on the canvas the one which is currently being drawn. Dates are displayed using the
+//! calendars and timezone which were in use when the item was created.
+//! \param [in,out] x - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] item - The item
+
+void canvas_selectItem(EPSComm *x, canvas_item *item) {
+    pplset_terminal *term = &x->c->set->term_current;
+    x->current = item;
+    term->CalendarIn = item->CalendarIn;
+    term->CalendarOut = item->CalendarOut;
+    if (item->timezone != NULL) strcpy(term->timezone, item->timezone);
+}
+
 //! ppl_canvas_draw - Render the multiplot canvas to the current output terminal. Each canvas item is rendered in
 //! several passes: data are read, text is collected and typeset with LaTeX, and then postscript is written, before
 //! being converted to the output format if required.
@@ -249,6 +266,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
     wordexp_t WordExp;
     EPSComm comm;
     void (*ArrowHandler)(EPSComm *);
+    void (*AxisHandler)(EPSComm *);
     void (*BoxHandler)(EPSComm *);
     void (*CircHandler)(EPSComm *);
     void (*EllpsHandler)(EPSComm *);
@@ -269,6 +287,7 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
 
     // Reset 3D rendering buffer
     comm.iterDepth = iterDepth;
+    comm.FailedFormatExp = NULL;
     comm.c = c;
     ThreeDimBuffer_Reset(&comm);
 
@@ -387,9 +406,15 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
             item->PlotBottomMargin = 0.0;
         }
 
+    // Dates are displayed on each item using the calendars which were in use when it was created
+    const int calendarIn = c->set->term_current.CalendarIn, calendarOut = c->set->term_current.CalendarOut;
+    char timezone[FNAME_LENGTH];
+    strcpy(timezone, c->set->term_current.timezone);
+
     // Rendering of EPS occurs in a series of phases which we now loop over
     for (int j = 0;; j++) {
         ArrowHandler = ArrowHandlers[j]; // Each object type has a handler for each phase of postscript generation
+        AxisHandler = AxisHandlers[j];
         BoxHandler = BoxHandlers[j];
         CircHandler = CircHandlers[j];
         EllpsHandler = EllpsHandlers[j];
@@ -401,8 +426,9 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
         PolygHandler = PolygHandlers[j];
         TextHandler = TextHandlers[j];
         AfterHandler = AfterHandlers[j];
-        if ((j > 4) && (ArrowHandler == NULL) && (CircHandler == NULL) && (EllpsHandler == NULL) &&
-            (EPSHandler == NULL) && (ImageHandler == NULL) && (PieHandler == NULL) && (PlotHandler == NULL) &&
+        if ((j > 4) && (ArrowHandler == NULL) && (AxisHandler == NULL) && (BoxHandler == NULL) &&
+            (CircHandler == NULL) && (EllpsHandler == NULL) && (EPSHandler == NULL) && (ImageHandler == NULL) &&
+            (PieHandler == NULL) && (PlotHandler == NULL) &&
             (PointHandler == NULL) && (PolygHandler == NULL) && (TextHandler == NULL) && (AfterHandler == NULL))
             break;
 
@@ -417,9 +443,10 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                 comm.CurrentFillColor[0] = '\0';
                 comm.LastLinewidth = -1.0;
                 comm.LastLinetype = 0;
-                comm.current = item;
+                canvas_selectItem(&comm, item);
                 if ((item->type == CANVAS_ARROW) && (ArrowHandler != NULL))
                     (*ArrowHandler)(&comm); // Call the relevant handler for each one
+                else if ((item->type == CANVAS_AXIS) && (AxisHandler != NULL)) (*AxisHandler)(&comm);
                 else if ((item->type == CANVAS_BOX) && (BoxHandler != NULL)) (*BoxHandler)(&comm);
                 else if ((item->type == CANVAS_CIRC) && (CircHandler != NULL)) (*CircHandler)(&comm);
                 else if ((item->type == CANVAS_ELLPS) && (EllpsHandler != NULL)) (*EllpsHandler)(&comm);
@@ -435,6 +462,11 @@ void ppl_canvas_draw(ppl_context *c, unsigned char *unsuccessful_ops, const int 
                 } // If something went wrong... flag it up and give up on this object
                 status = 0;
             }
+
+        // Restore the user's choice of calendars, which may be different from those used by items on the canvas
+        c->set->term_current.CalendarIn = calendarIn;
+        c->set->term_current.CalendarOut = calendarOut;
+        strcpy(c->set->term_current.timezone, timezone);
         if (AfterHandler != NULL)
             (*AfterHandler)(&comm); // At the end of each phase, a canvas-wide handler may be called
         // The failure of a canvas-wide handler is fatal

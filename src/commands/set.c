@@ -375,8 +375,8 @@ static int setTicks(ppl_context *c, pplObj *command, const int *ptab, const char
                 ol = ox;
                 ox = tmp;
             }
-            // Tick positions must be numbers
-            if (ox->objType != PPLOBJ_NUM) {
+            // Tick positions must be numbers or dates
+            if ((ox->objType != PPLOBJ_NUM) && (ox->objType != PPLOBJ_DATE)) {
                 ppl_snprintfTrunc(msg, sizeof(msg),
                                   "Ticks can only be set at numeric values; supplied value is of type <%s>.",
                                   pplObjTypeNames[ox->objType]);
@@ -421,6 +421,8 @@ static int setTicks(ppl_context *c, pplObj *command, const int *ptab, const char
                 if (!ppl_unitsDimEqual(first, unit)) {
                     tics_rm(tOther);
                     (*unit) = *first;
+                    // Dates are treated as unix times, which are numbers without units
+                    if (first->objType == PPLOBJ_DATE) pplObjNum(unit, 0, 0, 0);
                 }
             } else if (!ppl_unitsDimEqual(first, ox)) {
                 ppl_snprintfTrunc(

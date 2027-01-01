@@ -83,6 +83,8 @@ static void canvas_item_delete(ppl_context *c, canvas_item *ptr) {
     // Free the item's text
     free(ptr->text);
     ptr->text = NULL;
+    free(ptr->timezone);
+    ptr->timezone = NULL;
     ppl_withWordsDestroy(c, &(ptr->settings.dataStyle));
     ppl_withWordsDestroy(c, &(ptr->settings.funcStyle));
     pplExpr_free(ptr->settings.ColMapExpr);
@@ -184,6 +186,20 @@ static void canvas_item_delete(ppl_context *c, canvas_item *ptr) {
     return;
 }
 
+//! canvas_item_setCalendar - Record the calendars and timezone which are currently in use in a canvas item, so that any
+//! dates which are displayed on it do not change if the user subsequently selects a different calendar
+//! \param [in] c - The Pyxplot context
+//! \param [in,out] ptr - The canvas item
+
+static void canvas_item_setCalendar(const ppl_context *c, canvas_item *ptr) {
+    const pplset_terminal *term = &c->set->term_current;
+    ptr->CalendarIn = term->CalendarIn;
+    ptr->CalendarOut = term->CalendarOut;
+    free(ptr->timezone);
+    ptr->timezone = (char *) malloc(strlen(term->timezone) + 1);
+    if (ptr->timezone != NULL) strcpy(ptr->timezone, term->timezone);
+}
+
 //! canvas_itemlist_add - Add a new item to the multiplot canvas, or replace an existing item if the command
 //! specifies an item number to edit. If multiplot mode is off, the canvas is cleared first. The user's current
 //! settings are copied into the new item.
@@ -280,7 +296,10 @@ static int canvas_itemlist_add(ppl_context *c, const pplObj *command, const int 
     ptr->id = editNo;
     ptr->type = type;
     ptr->deleted = 0;
+    ptr->ThreeDim = 0;
+    ptr->timezone = NULL;
     ppl_withWordsZero(c, &ptr->with_data);
+    canvas_item_setCalendar(c, ptr);
 
     // Copy the user's current settings
     ptr->settings = c->set->graph_current;
@@ -354,6 +373,37 @@ int ppl_directive_clear(ppl_context *c, const parserLine *pl, const parserOutput
     c->canvas_items = NULL;
     c->replotFocus = -1;
     return 0;
+}
+
+//! textifyRange - Write a range for an axis, as given in the plot and axis commands
+//! \param [in] c - The Pyxplot context
+//! \param [in] pr - The range
+//! \param [in,out] output - Character buffer to which to append the range
+//! \param [in] outLen - The size of the buffer <output>
+//! \param [in,out] i - The length of the string in <output>
+
+static void textifyRange(ppl_context *c, const canvas_plotrange *pr, char *output, const size_t outLen, int *i) {
+    pplObj v;
+    ppl_strAppendChar(output, outLen, i, '[');
+    if (pr->AutoMinSet) ppl_strAppendChar(output, outLen, i, '*');
+    // The minimum, or * if automatic
+    if (pr->MinSet) {
+        v = pr->unit;
+        v.real = pr->min;
+        ppl_strAppendf(output, outLen, i, "%s", ppl_unitsNumericDisplay(c, &v, 0, 0, 0));
+    }
+    // A colon, if either limit is given
+    if (pr->MinSet || pr->MaxSet || pr->AutoMinSet || pr->AutoMaxSet) {
+        ppl_strAppendf(output, outLen, i, "%s", ":");
+    }
+    if (pr->AutoMaxSet) ppl_strAppendChar(output, outLen, i, '*');
+    // The maximum, or * if automatic
+    if (pr->MaxSet) {
+        v = pr->unit;
+        v.real = pr->max;
+        ppl_strAppendf(output, outLen, i, "%s", ppl_unitsNumericDisplay(c, &v, 0, 0, 0));
+    }
+    ppl_strAppendf(output, outLen, i, "%s", "]");
 }
 
 //! ppl_canvas_item_textify - Write the command which would need to be typed to produce a given canvas item
@@ -570,9 +620,23 @@ char *ppl_canvas_item_textify(ppl_context *c, canvas_item *ptr, char *output, co
                 ppl_strAppendf(output, outLen, &i, "%s", pd->UsingList[j]->ascii);
             }
         }
+    } else if (ptr->type == CANVAS_AXIS) // Produce textual representations of axis commands
+    {
+        ppl_snprintfTrunc(output, outLen, "axis item %d %c%d", ptr->id, "xyz"[ptr->axisXYZ], ptr->axisNum);
+        i = strlen(output);
+        if (ptr->plotranges != NULL) {
+            ppl_strAppendChar(output, outLen, &i, ' ');
+            textifyRange(c, ptr->plotranges, output, outLen, &i);
+        }
+        ppl_strAppendf(output, outLen, &i, " from %s,%s",
+                       ppl_numericDisplayDefault(c, ptr->xpos * 100, 0),
+                       ppl_numericDisplayDefault(c, ptr->ypos * 100, 1));
+        ppl_strAppendf(output, outLen, &i, " to %s,%s",
+                       ppl_numericDisplayDefault(c, (ptr->xpos + ptr->xpos2) * 100, 0),
+                       ppl_numericDisplayDefault(c, (ptr->ypos + ptr->ypos2) * 100, 1));
+        ppl_withWordsAppend(c, &ptr->with_data, output, outLen, &i);
     } else if (ptr->type == CANVAS_PLOT) // Produce textual representations of plot commands
     {
-        pplObj v;
         unsigned char pr_first = 1, pd_first = 1;
 
         // A plot command, followed by its ranges and the description of each dataset
@@ -588,26 +652,7 @@ char *ppl_canvas_item_textify(ppl_context *c, canvas_item *ptr, char *output, co
                 ppl_strAppendChar(output, outLen, &i, ' ');
                 pr_first = 0;
             }
-            ppl_strAppendChar(output, outLen, &i, '[');
-            if (pr->AutoMinSet) ppl_strAppendChar(output, outLen, &i, '*');
-            // The minimum, or * if automatic
-            if (pr->MinSet) {
-                v = pr->unit;
-                v.real = pr->min;
-                ppl_strAppendf(output, outLen, &i, "%s", ppl_unitsNumericDisplay(c, &v, 0, 0, 0));
-            }
-            // A colon, if either limit is given
-            if (pr->MinSet || pr->MaxSet || pr->AutoMinSet || pr->AutoMaxSet) {
-                ppl_strAppendf(output, outLen, &i, "%s", ":");
-            }
-            if (pr->AutoMaxSet) ppl_strAppendChar(output, outLen, &i, '*');
-            // The maximum, or * if automatic
-            if (pr->MaxSet) {
-                v = pr->unit;
-                v.real = pr->max;
-                ppl_strAppendf(output, outLen, &i, "%s", ppl_unitsNumericDisplay(c, &v, 0, 0, 0));
-            }
-            ppl_strAppendf(output, outLen, &i, "%s", "]");
+            textifyRange(c, pr, output, outLen, &i);
             pr = pr->next;
         }
         canvas_plotdesc *pd = ptr->plotitems; // Print out plotted items one by one
@@ -949,7 +994,7 @@ int ppl_directive_move(ppl_context *c, const parserLine *pl, const parserOutput 
         return 1;
     }
     unsigned char rotatable = ((ptr->type != CANVAS_ARROW) && (ptr->type != CANVAS_CIRC) && (ptr->type != CANVAS_PIE) &&
-                 (ptr->type != CANVAS_PLOT) && (ptr->type != CANVAS_POINT));
+                 (ptr->type != CANVAS_PLOT) && (ptr->type != CANVAS_POINT) && (ptr->type != CANVAS_AXIS));
     // Warn that items such as plots cannot be rotated
     if (gotRotation && !rotatable) {
         ppl_snprintfTrunc(msg, sizeof(msg), "It is not possible to rotate multiplot item %d.", moveno);
@@ -1098,6 +1143,179 @@ int ppl_directive_arrow(ppl_context *c, parserLine *pl, parserOutput *in, const 
 
     // Redisplay the canvas as required
     return canvas_redisplay(c, iterDepth, id, "Arrow");
+}
+
+//! readRange - Read the range of an axis which is given in the plot or axis command, e.g. [0:10]
+//! \param [in] c - The Pyxplot context
+//! \param [in] pl - The compiled command line, used to report errors
+//! \param [in] charpos - The position of the range on the command line, used to report errors
+//! \param [in,out] rangePtr - The range, which is allocated if it is NULL. Otherwise, any limits which are not given in
+//! the command are left unchanged.
+//! \param [in] nr - The number of the range, counting from zero
+//! \param [in] min - The lower limit, if it is a numerical object
+//! \param [in] max - The upper limit, if it is a numerical object
+//! \param [in] minAuto - True if the lower limit is to be set automatically
+//! \param [in] maxAuto - True if the upper limit is to be set automatically
+//! \return Zero on success, or one on failure
+
+static int readRange(ppl_context *c, parserLine *pl, const int charpos, canvas_plotrange **rangePtr, const int nr,
+                     const pplObj *min, const pplObj *max, const int minAuto, const int maxAuto) {
+    const int gotMin = (min->objType == PPLOBJ_NUM) || (min->objType == PPLOBJ_DATE) || (min->objType == PPLOBJ_BOOL);
+    const int gotMax = (max->objType == PPLOBJ_NUM) || (max->objType == PPLOBJ_DATE) || (max->objType == PPLOBJ_BOOL);
+
+    // Make a new range, if the plot does not already have one in this position
+    if (*rangePtr == NULL) {
+        *rangePtr = (canvas_plotrange *) malloc(sizeof(canvas_plotrange));
+        if (*rangePtr == NULL) {
+            ppl_error(&c->errcontext, ERR_MEMORY, -1, -1, "Out of memory (1).");
+            return 1;
+        }
+        pplObjNum(&(*rangePtr)->unit, 0, 0, 0);
+        (*rangePtr)->min = (*rangePtr)->max = 0.0;
+        (*rangePtr)->MinSet = (*rangePtr)->MaxSet = (*rangePtr)->AutoMinSet = (*rangePtr)->AutoMaxSet = 0;
+        (*rangePtr)->next = NULL;
+    }
+
+    // The limits must have the same type
+    if (gotMin && gotMax && (min->objType != max->objType)) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
+                nr + 1, pplObjTypeNames[min->objType], pplObjTypeNames[max->objType]);
+        ppl_tbAddLine(c, pl, ERR_TYPE, charpos, "");
+        return 1;
+    }
+    // The limits must have the same units
+    if (gotMin && gotMax && !ppl_unitsDimEqual(min, max)) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
+                nr + 1, ppl_printUnit(c, min, NULL, NULL, 0, 0, 0),
+                ppl_printUnit(c, max, NULL, NULL, 1, 0, 0));
+        ppl_tbAddLine(c, pl, ERR_UNIT, charpos, "");
+        return 1;
+    }
+
+    // A minimum alone must have the same type as any existing maximum
+    if (gotMin && (!gotMax) && (!maxAuto) && ((*rangePtr)->MaxSet) &&
+        (min->objType != (*rangePtr)->unit.objType)) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
+                nr + 1, pplObjTypeNames[min->objType], pplObjTypeNames[(*rangePtr)->unit.objType]);
+        ppl_tbAddLine(c, pl, ERR_TYPE, charpos, "");
+        return 1;
+    }
+    if (gotMin && (!gotMax) && (!maxAuto) && ((*rangePtr)->MaxSet) &&
+        (!ppl_unitsDimEqual(min, &(*rangePtr)->unit))) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
+                nr + 1, ppl_printUnit(c, min, NULL, NULL, 0, 0, 0),
+                ppl_printUnit(c, &(*rangePtr)->unit, NULL, NULL, 1, 0, 0));
+        ppl_tbAddLine(c, pl, ERR_UNIT, charpos, "");
+        return 1;
+    }
+
+    // A maximum alone must have the same type as any existing minimum
+    if (gotMax && (!gotMin) && (!minAuto) && ((*rangePtr)->MinSet) &&
+        (max->objType != (*rangePtr)->unit.objType)) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
+                nr + 1, pplObjTypeNames[(*rangePtr)->unit.objType], pplObjTypeNames[max->objType]);
+        ppl_tbAddLine(c, pl, ERR_TYPE, charpos, "");
+        return 1;
+    }
+    if (gotMax && (!gotMin) && (!minAuto) && ((*rangePtr)->MinSet) &&
+        (!ppl_unitsDimEqual(max, &(*rangePtr)->unit))) {
+        ppl_snprintfTrunc(
+                c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
+                nr + 1, ppl_printUnit(c, &(*rangePtr)->unit, NULL, NULL, 0, 0, 0),
+                ppl_printUnit(c, max, NULL, NULL, 1, 0, 0));
+        ppl_tbAddLine(c, pl, ERR_UNIT, charpos, "");
+        return 1;
+    }
+
+    // An automatic minimum
+    if (minAuto) {
+        (*rangePtr)->AutoMinSet = 1;
+        (*rangePtr)->MinSet = 0;
+        (*rangePtr)->min = 0.0;
+    }
+    // An automatic maximum
+    if (maxAuto) {
+        (*rangePtr)->AutoMaxSet = 1;
+        (*rangePtr)->MaxSet = 0;
+        (*rangePtr)->max = 0.0;
+    }
+    // A minimum given
+    if (gotMin) {
+        (*rangePtr)->AutoMinSet = 0;
+        (*rangePtr)->MinSet = 1;
+        (*rangePtr)->min = min->real;
+        (*rangePtr)->unit = *min;
+        (*rangePtr)->unit.real = 1.0;
+    }
+    // A maximum given
+    if (gotMax) {
+        (*rangePtr)->AutoMaxSet = 0;
+        (*rangePtr)->MaxSet = 1;
+        (*rangePtr)->max = max->real;
+        (*rangePtr)->unit = *max;
+        (*rangePtr)->unit.real = 1.0;
+    }
+    return 0;
+}
+
+//! ppl_directive_axis - Implement the axis command, which adds a standalone axis to the multiplot canvas
+//! \param [in] c - The Pyxplot context
+//! \param [in] pl - The compiled command line, used to report errors
+//! \param [in] in - The parser output for the command, containing the values of its parameters
+//! \param [in] interactive - Flag indicating whether the session is interactive, i.e. attached to a terminal
+//! \param [in] iterDepth - The depth of recursion, used to prevent infinite recursion
+//! \return Zero on success, or one on failure
+
+int ppl_directive_axis(ppl_context *c, parserLine *pl, parserOutput *in, const int interactive, const int iterDepth) {
+    pplObj *stk = in->stk;
+    canvas_item *ptr;
+    int id;
+
+    // Add this axis to the linked list which describes the canvas, with a copy of the current settings of all axes
+    if (canvas_itemlist_add(c, stk, CANVAS_AXIS, &ptr, &id, 1)) { return 1; }
+
+    // Look up the start and end points of the axis
+    ptr->xpos = stk[PARSE_axis_p1].real;
+    ptr->ypos = stk[PARSE_axis_p1 + 1].real;
+    ptr->xpos2 = stk[PARSE_axis_p2].real - ptr->xpos;
+    ptr->ypos2 = stk[PARSE_axis_p2 + 1].real - ptr->ypos;
+
+    // Work out which axis's settings to use. The default is x1.
+    ptr->axisXYZ = 0;
+    ptr->axisNum = 1;
+    if (stk[PARSE_axis_axis].objType == PPLOBJ_NUM) {
+        ptr->axisXYZ = (int) round(stk[PARSE_axis_axis].exponent[0]);
+        ptr->axisNum = (int) round(stk[PARSE_axis_axis].real);
+    }
+
+    // Read the range of the axis, if one is given
+    const int gotMin = (stk[PARSE_axis_min].objType == PPLOBJ_NUM);
+    const int gotMax = (stk[PARSE_axis_max].objType == PPLOBJ_NUM);
+    const int minAuto = (stk[PARSE_axis_minauto].objType == PPLOBJ_STR);
+    const int maxAuto = (stk[PARSE_axis_maxauto].objType == PPLOBJ_STR);
+    if ((gotMin || gotMax || minAuto || maxAuto) &&
+        readRange(c, pl, in->stkCharPos[gotMin ? PARSE_axis_min : PARSE_axis_max], &ptr->plotranges, 0,
+                  &stk[PARSE_axis_min], &stk[PARSE_axis_max], minAuto, maxAuto)) {
+        canvas_delete(c, id);
+        return 1;
+    }
+
+    // Read in color and linewidth information, if available
+    ppl_withWordsFromDict(c, in, pl, PARSE_TABLE_axis_, 0, &ptr->with_data);
+
+    // Redisplay the canvas as required
+    return canvas_redisplay(c, iterDepth, id, "Axis");
 }
 
 //! ppl_directive_box - Implement the box command, which adds a rectangle to the multiplot canvas
@@ -2566,7 +2784,7 @@ int ppl_directive_plot(ppl_context *c, parserLine *pl, parserOutput *in, const i
             while ((ptr != NULL) && (ptr->id != editNo)) ptr = ptr->next;
         }
         // Report that there is no plot to add to
-        if (ptr == NULL) {
+        if ((ptr == NULL) || (ptr->type != CANVAS_PLOT)) {
             ppl_snprintfTrunc(msg, sizeof(msg), "No plot found to replot.");
             ppl_error(&c->errcontext, ERR_GENERIC, -1, -1, msg);
             return 1;
@@ -2636,6 +2854,7 @@ int ppl_directive_plot(ppl_context *c, parserLine *pl, parserOutput *in, const i
     }
     pplarrow_list_copy(c, &ptr->arrow_list, &c->set->pplarrow_list);
     ppllabel_list_copy(c, &ptr->label_list, &c->set->ppllabel_list);
+    canvas_item_setCalendar(c, ptr);
 
     // Check whether 3d or 2d plot
     if (!replot) {
@@ -2663,124 +2882,11 @@ int ppl_directive_plot(ppl_context *c, parserLine *pl, parserOutput *in, const i
                 canvas_delete(c, id);
                 return 1;
             }
-            // Make a new range, if the plot does not already have one in this position
-            if (*rangePtr == NULL) {
-                *rangePtr = (canvas_plotrange *) malloc(sizeof(canvas_plotrange));
-                if (*rangePtr == NULL) {
-                    ppl_error(&c->errcontext, ERR_MEMORY, -1, -1, "Out of memory (1).");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-                pplObjNum(&(*rangePtr)->unit, 0, 0, 0);
-                (*rangePtr)->min = (*rangePtr)->max = 0.0;
-                (*rangePtr)->MinSet = (*rangePtr)->MaxSet = (*rangePtr)->AutoMinSet = (*rangePtr)->AutoMaxSet = 0;
-                (*rangePtr)->next = NULL;
-            }
-            {
-                const pplObj *min = &stk[pos + o1];
-                const int gotMin =
-                        (min->objType == PPLOBJ_NUM) || (min->objType == PPLOBJ_DATE) || (min->objType == PPLOBJ_BOOL);
-                const pplObj *max = &stk[pos + o2];
-                const int gotMax =
-                        (max->objType == PPLOBJ_NUM) || (max->objType == PPLOBJ_DATE) || (max->objType == PPLOBJ_BOOL);
-                const int minAuto = (stk[pos + o3].objType == PPLOBJ_STR);
-                const int maxAuto = (stk[pos + o4].objType == PPLOBJ_STR);
-                // The limits must have the same type
-                if (gotMin && gotMax && (min->objType != max->objType)) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
-                            nr + 1, pplObjTypeNames[min->objType], pplObjTypeNames[max->objType]);
-                    ppl_tbAddLine(c, pl, ERR_TYPE, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-                // The limits must have the same units
-                if (gotMin && gotMax && !ppl_unitsDimEqual(min, max)) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
-                            nr + 1, ppl_printUnit(c, min, NULL, NULL, 0, 0, 0),
-                            ppl_printUnit(c, max, NULL, NULL, 0, 0, 0));
-                    ppl_tbAddLine(c, pl, ERR_UNIT, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-
-                // A minimum alone must have the same type as any existing maximum
-                if (gotMin && (!gotMax) && (!maxAuto) && ((*rangePtr)->MaxSet) &&
-                    (min->objType != (*rangePtr)->unit.objType)) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
-                            nr + 1, pplObjTypeNames[min->objType], pplObjTypeNames[(*rangePtr)->unit.objType]);
-                    ppl_tbAddLine(c, pl, ERR_TYPE, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-                if (gotMin && (!gotMax) && (!maxAuto) && ((*rangePtr)->MaxSet) &&
-                    (!ppl_unitsDimEqual(min, &(*rangePtr)->unit))) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
-                            nr + 1, ppl_printUnit(c, min, NULL, NULL, 0, 0, 0),
-                            ppl_printUnit(c, &(*rangePtr)->unit, NULL, NULL, 0, 0, 0));
-                    ppl_tbAddLine(c, pl, ERR_UNIT, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-
-                // A maximum alone must have the same type as any existing minimum
-                if (gotMax && (!gotMin) && (!minAuto) && ((*rangePtr)->MinSet) &&
-                    (max->objType != (*rangePtr)->unit.objType)) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting types of <%s> and <%s>.",
-                            nr + 1, pplObjTypeNames[(*rangePtr)->unit.objType], pplObjTypeNames[max->objType]);
-                    ppl_tbAddLine(c, pl, ERR_TYPE, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-                if (gotMax && (!gotMin) && (!minAuto) && ((*rangePtr)->MinSet) &&
-                    (!ppl_unitsDimEqual(max, &(*rangePtr)->unit))) {
-                    ppl_snprintfTrunc(
-                            c->errStat.errBuff, sizeof(c->errStat.errBuff),
-                            "Minimum and maximum limits specified in range %d have conflicting units of <%s> and <%s>.",
-                            nr + 1, ppl_printUnit(c, &(*rangePtr)->unit, NULL, NULL, 0, 0, 0),
-                            ppl_printUnit(c, max, NULL, NULL, 0, 0, 0));
-                    ppl_tbAddLine(c, pl, ERR_UNIT, in->stkCharPos[pos + PARSE_replot_min_0range_list], "");
-                    canvas_delete(c, id);
-                    return 1;
-                }
-
-                // An automatic minimum
-                if (minAuto) {
-                    (*rangePtr)->AutoMinSet = 1;
-                    (*rangePtr)->MinSet = 0;
-                    (*rangePtr)->min = 0.0;
-                }
-                // An automatic maximum
-                if (maxAuto) {
-                    (*rangePtr)->AutoMaxSet = 1;
-                    (*rangePtr)->MaxSet = 0;
-                    (*rangePtr)->max = 0.0;
-                }
-                // A minimum given
-                if (gotMin) {
-                    (*rangePtr)->AutoMinSet = 0;
-                    (*rangePtr)->MinSet = 1;
-                    (*rangePtr)->min = min->real;
-                    (*rangePtr)->unit = *min;
-                    (*rangePtr)->unit.real = 1.0;
-                }
-                // A maximum given
-                if (gotMax) {
-                    (*rangePtr)->AutoMaxSet = 0;
-                    (*rangePtr)->MaxSet = 1;
-                    (*rangePtr)->max = max->real;
-                    (*rangePtr)->unit = *max;
-                    (*rangePtr)->unit.real = 1.0;
-                }
+            if (readRange(c, pl, in->stkCharPos[pos + PARSE_replot_min_0range_list], rangePtr, nr, &stk[pos + o1],
+                          &stk[pos + o2], (stk[pos + o3].objType == PPLOBJ_STR),
+                          (stk[pos + o4].objType == PPLOBJ_STR))) {
+                canvas_delete(c, id);
+                return 1;
             }
             rangePtr = &(*rangePtr)->next;
             nr++;

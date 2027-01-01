@@ -39,6 +39,7 @@
 #include "canvasItems.h"
 #include "coreUtils/errorReport.h"
 #include "mathsTools/dcfmath.h"
+#include "settings/axes_fns.h"
 #include "settings/epsColors.h"
 #include "settings/settingTypes.h"
 #include "stringTools/asciidouble.h"
@@ -341,10 +342,7 @@ static int usageUnitsCheck(const EPSComm *x, const int id, const int xyz, const 
         return 1;
     }
     // The first data plotted set the units of the axis
-    if (!axis->DataUnitSet) {
-        axis->DataUnitSet = 1;
-        axis->DataUnit = *value;
-    }
+    if (!axis->DataUnitSet) pplaxis_setDataUnit(axis, value);
     return 0;
 }
 

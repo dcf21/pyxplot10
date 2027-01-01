@@ -337,6 +337,58 @@ static void AddTickScheme(const PotentialTick *PotTickList, const int NPotTicks,
     return;
 }
 
+//! tidyMinorTicks - Remove any minor ticks which do not fit into a regular pattern. Close to zero, the digits which
+//! change on an axis become smaller and smaller, and this can produce a cluster of stray ticks. If the major ticks are
+//! evenly spaced, then the only minor ticks which are kept are those which divide the gaps between them into equal
+//! parts.
+//! \param [in,out] axis - The axis
+
+static void tidyMinorTicks(pplset_axis *axis) {
+    const double *major = axis->TickListPositions;
+    double *minor = axis->MTickListPositions;
+    const double tolerance = 1e-5;
+    int Nmajor = 0, Nminor = 0, Nkeep = 0, best = 0;
+
+    // Count the ticks. Some gaps between major ticks must be seen in order to tell whether they are evenly spaced.
+    if ((major == NULL) || (minor == NULL)) return;
+    for (; axis->TickListStrings[Nmajor] != NULL; Nmajor++);
+    for (; axis->MTickListStrings[Nminor] != NULL; Nminor++);
+    if ((Nmajor < 2) || (Nminor < 1)) return;
+
+    // Find the smallest gap between major ticks, which are not in order, and check that all gaps are multiples of it
+    double gap = 1;
+    for (int i = 0; i < Nmajor; i++)
+        for (int j = 0; j < i; j++) gap = ppl_min(gap, fabs(major[i] - major[j]));
+    if (gap < 1e-3) return;
+    for (int i = 1; i < Nmajor; i++) {
+        const double n = (major[i] - major[0]) / gap;
+        if (fabs(n - floor(n + 0.5)) * gap > tolerance) return;
+    }
+
+    // Find the largest number of parts into which minor ticks completely divide the gaps
+    for (int parts = 2; parts <= 20; parts++) {
+        const double step = gap / parts;
+        int complete = 1;
+        const int first = (int) ceil((-tolerance - major[0]) / step);
+        const int last = (int) floor((1 + tolerance - major[0]) / step);
+        for (int i = first; complete && (i <= last); i++) {
+            const double pos = major[0] + i * step;
+            int found = 0;
+            for (int j = 0; (!found) && (j < Nmajor); j++) found = (fabs(major[j] - pos) < tolerance);
+            for (int j = 0; (!found) && (j < Nminor); j++) found = (fabs(minor[j] - pos) < tolerance);
+            complete = found;
+        }
+        if (complete) best = parts;
+    }
+
+    // Remove the others
+    for (int i = 0; (best > 0) && (i < Nminor); i++) {
+        const double n = (minor[i] - major[0]) / gap * best;
+        if (fabs(n - floor(n + 0.5)) * gap / best < tolerance) minor[Nkeep++] = minor[i];
+    }
+    axis->MTickListStrings[Nkeep] = NULL;
+}
+
 //! AutoTickListFinalise - Convert a tick scheme into the final list of tick positions and labels for an axis
 //! \param [in] X - The state of the EPS/PS rendering process for the canvas currently being drawn
 //! \param [in] axis - The axis
@@ -419,7 +471,7 @@ static int AutoTickListFinalise(EPSComm *X, pplset_axis *axis, const double Unit
 
                 // Evaluate the argument at the middle of the interval
                 const double axispos_mid = (axispos_min + axispos_max) / 2;
-                VarVal->real = pplaxis_InvGetPosition(axispos_mid, axis) * UnitMultiplier;
+                VarVal->real = pplaxis_InvGetPosition(axispos_mid, axis) * ((axis->format == NULL) ? UnitMultiplier : 1.0);
 
                 // Evaluate the argument
                 o = ppl_expEval(c, formatExp[tick->ArgNo], &lOp, 1, X->iterDepth + 1);
@@ -464,6 +516,14 @@ static int AutoTickListFinalise(EPSComm *X, pplset_axis *axis, const double Unit
             double x2 = pplaxis_InvGetPosition(axispos + 1e-14, axis);
             if (((x1 <= 0.0) && (x2 >= 0.0)) || ((x1 >= 0.0) && (x2 <= 0.0)))
                 x = 0.0; // When tick is very close to a zero, enforce that it is at zero
+            else {
+                // If the tick is at a round number, to within the accuracy of the bisection, then use that number
+                // exactly. Otherwise, "%d"%(x) might label a tick at 9.999999999 as 9, rather than 10.
+                const double range = fabs(pplaxis_InvGetPosition(1, axis) - pplaxis_InvGetPosition(0, axis));
+                const double unit = pow(10, floor(log10(range)) - 6);
+                const double rounded = floor(x / unit + 0.5) * unit;
+                if (fabs(rounded - x) < 1e-12 * ppl_max(range, fabs(x))) x = rounded;
+            }
 
             // File this tick
             if (TicksAccepted[i] == 1) // Major tick, with label
@@ -486,6 +546,7 @@ static int AutoTickListFinalise(EPSComm *X, pplset_axis *axis, const double Unit
         }
 
     // Success
+    if (AutoTicks[0] && AutoTicks[1] && (axis->LogFinal != SW_BOOL_TRUE)) tidyMinorTicks(axis);
     return 0;
 
 // On failure, leave the axis with no ticks
@@ -523,6 +584,56 @@ static void addPotentialTick(PotentialTick *list, int *N, const int Nmax, const 
     (*N)++;
 }
 
+//! eps_plot_ticking_parseFormat - Find the substitution arguments within an axis's format expression, which must be of
+//! the form "string"%(argument, argument, ...)
+//! \param [in] format - The format expression, as text
+//! \param [out] start - The position within <format> of the bracket which opens the list of arguments
+//! \param [out] CommaPositions - The positions, relative to <start>, of the opening bracket, each comma separating two
+//! arguments, and the closing bracket. Must have room for <MaxArgs>+2 entries.
+//! \param [out] NArgs - The number of arguments
+//! \param [out] close - The position, relative to <start>, of the closing bracket
+//! \param [in] MaxArgs - The maximum number of arguments allowed
+//! \return Zero on success, or one if the expression does not have this form
+
+int eps_plot_ticking_parseFormat(const char *format, int *start, int *CommaPositions, int *NArgs, int *close,
+                                 const int MaxArgs) {
+    int i, tripleQuote = 0, rawString = 0;
+
+    // Find the opening quote, which may be preceded by an r to indicate a raw string
+    for (i = 0; ((format[i] != '\0') && (format[i] != '\'') && (format[i] != '\"')); i++);
+    const char quoteType = format[i];
+    if (quoteType == '\0') return 1;
+    if ((i > 0) && (format[i - 1] == 'r')) { rawString = 1; }
+
+    // Skip over the opening quote, which may be tripled
+    if ((format[i + 1] == quoteType) && (format[i + 2] == quoteType)) {
+        tripleQuote = 1;
+        i += 3;
+    } else {
+        i++;
+    }
+
+    // Find the closing quote, skipping escaped quotes unless the string is raw
+    for (; format[i] != '\0'; i++) {
+        if (format[i] != quoteType) continue;
+        if ((!rawString) && (format[i - 1] == '\\')) continue;
+        if (tripleQuote && ((format[i + 1] != quoteType) || (format[i + 2] != quoteType))) continue;
+        break;
+    }
+    if (format[i] != quoteType) return 1;
+    i += tripleQuote ? 3 : 1;
+
+    // The string must be followed by % and a bracketed list of arguments
+    for (; (((unsigned char) format[i] <= ' ') && (format[i] != '\0')); i++);
+    if (format[i] != '%') return 1;
+    i++;
+    for (; (((unsigned char) format[i] <= ' ') && (format[i] != '\0')); i++);
+    if (format[i] != '(') return 1;
+    *start = i;
+    ppl_strBracketMatch(format + i, '(', ')', CommaPositions, NArgs, close, MaxArgs);
+    return ((*close < 0) || (*NArgs < 1) || (*NArgs > MaxArgs));
+}
+
 //! eps_plot_ticking_auto - Place ticks automatically on an axis with a format expression, choosing ticks at which the
 //! arguments of the format expression take round values
 //! \param [in] x - The state of the EPS/PS rendering process for the canvas currently being drawn
@@ -535,11 +646,15 @@ static void addPotentialTick(PotentialTick *list, int *N, const int Nmax, const 
 
 void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMultiplier, unsigned char *AutoTicks,
                            pplset_axis *linkedto) {
+    // Format expressions are passed values with physical units, which should not be multiplied by the factor which
+    // converts them into the units displayed on the axis. When there is no format, ticks are placed at round values in
+    // the units displayed.
+    const double VarMultiplier = (axis->format == NULL) ? UnitMultiplier : 1.0;
+
     char msg[PPL_MSG_LENGTH];
     ppl_context *c = x->c;
-    int i, j, NArgs, ContextRough = -1, CommaPositions[MAX_ARGS + 2], NFactorsLogBase;
+    int i, j, start, NArgs, ContextRough = -1, CommaPositions[MAX_ARGS + 2], NFactorsLogBase;
     int FactorsLogBase[MAX_FACTORS];
-    int tripleQuote = 0, rawString = 0;
     char *format, VarName[2] = "\0\0", FormatTemp[32];
     pplObj *VarVal = NULL, DummyTemp;
     pplExpr **formatExp = NULL;
@@ -572,46 +687,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
         (log(axis->MaxFinal / axis->MinFinal) / log(axis->tics.logBase) > axis->PhysicalLengthMajor)) {
         ppl_snprintfTrunc(FormatTemp, sizeof(FormatTemp), "\"%%s\"%%(logn(%s,%d))", VarName, axis->tics.logBase);
     }
-    for (i = 0; ((format[i] != '\0') && (format[i] != '\'') && (format[i] != '\"')); i++);
-    const char quoteType = format[i];
-    if (quoteType == '\0') goto FAIL;
-    if ((i > 0) && (format[i - 1] == 'r')) { rawString = 1; }
-    // Skip over the opening quote, which may be tripled
-    if ((format[i + 1] == quoteType) && (format[i + 2] == quoteType)) {
-        tripleQuote = 1;
-        i += 3;
-    } else {
-        i++;
-    }
-    // Find the closing quote, skipping escaped quotes unless the string is raw; then the format must be followed by %
-    // and a bracketed list of arguments
-    if (!rawString) {
-        if (!tripleQuote)
-            for (; ((format[i] != '\0') && ((format[i] != quoteType) || (format[i - 1] == '\\'))); i++);
-        else
-            for (; ((format[i] != '\0') &&
-                    ((format[i] != quoteType) || (format[i + 1] != quoteType) || (format[i + 2] != quoteType) ||
-                     (format[i - 1] == '\\')));
-                 i++);
-    } else {
-        if (!tripleQuote)
-            for (; ((format[i] != '\0') && ((format[i] != quoteType))); i++);
-        else
-            for (; ((format[i] != '\0') &&
-                    ((format[i] != quoteType) || (format[i + 1] != quoteType) || (format[i + 2] != quoteType)));
-                 i++);
-    }
-    if (format[i] != quoteType) goto FAIL;
-    i += tripleQuote ? 3 : 1;
-    for (; (((unsigned char) format[i] <= ' ') && (format[i] != '\0')); i++);
-    if (format[i] != '%') goto FAIL;
-    i++;
-    for (; (((unsigned char) format[i] <= ' ') && (format[i] != '\0')); i++);
-    if (format[i] != '(') goto FAIL;
-    ppl_strBracketMatch(format + i, '(', ')', CommaPositions, &NArgs, &j, MAX_ARGS);
-    if (j < 0) goto FAIL;
-    if (NArgs < 1) goto FAIL;
-    const int start = i;
+    if (eps_plot_ticking_parseFormat(format, &start, CommaPositions, &NArgs, &j, MAX_ARGS)) goto FAIL;
 
     // Malloc structure to hold argument info
     ArgumentInfo *args = (ArgumentInfo *) ppl_memAlloc(NArgs * sizeof(ArgumentInfo));
@@ -689,7 +765,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
     }
     // Evaluate each argument at each step along the axis
     for (j = 0; j < N_STEPS; j++) {
-        VarVal->real = pplaxis_InvGetPosition(j / (N_STEPS - 1.0), axis) * UnitMultiplier;
+        VarVal->real = pplaxis_InvGetPosition(j / (N_STEPS - 1.0), axis) * VarMultiplier;
         // Each argument
         for (i = 0; i < NArgs; i++) {
             const int stkLevelOld = c->stackPtr;

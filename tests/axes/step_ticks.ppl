@@ -1,0 +1,114 @@
+# The algorithm which places ticks on time axes works for any labels which change in discrete steps. Print the labels
+# which are placed on various axes.
+load "testlib.ppl"
+set term eps
+set nokey
+set noytics
+set samples 3
+set size ratio 0.1
+set width 14
+
+# Draw an axis between <a> and <b>, and print its labels, together with their positions along the axis's range
+subroutine show_labels(name, a, b) {
+ set output "test.eps"
+ set xrange [a:b]
+ plot 0.5
+ result = name + ":"
+ foreach item in axisLabels("test.eps") {
+  result = result + " %s@%.4g" % (item[2], a + (b - a) * item[0] / (14 / 2.54 * 72))
+ }
+ print result
+}
+
+# Cycles which are divided into equal parts
+set xformat "%d" % (x % 360)
+call show_labels("degrees", 0, 1000)
+call show_labels("degrees, offset", 50, 250)
+set xformat "%d" % (x % 24)
+call show_labels("hours", 0, 50)
+set xformat "%d:%02d" % (x / 60, x % 60)
+call show_labels("minutes and seconds", 0, 1000)
+call show_labels("minutes and seconds, short", 0, 20)
+set xformat "%d.%02d.%02d" % (x / 3600, (x / 60) % 60, x % 60)
+call show_labels("hours, minutes and seconds with dots", 5000, 8000)
+set xformat "%02d:%05.2f" % (x / 60, x % 60)
+call show_labels("decimal seconds", 0, 150)
+call show_labels("hundredths of a second", 59.5, 60.5)
+
+# Steps whose labels are text, or which are not linked to time
+set xformat "%s" % (["Low", "Medium", "High"][floor(x)])
+call show_labels("text", 0, 2.999)
+set xformat "%s" % (["Low", "Medium", "High"][floor(x ** 2)])
+call show_labels("unequal steps", 0, 1.7)
+set xformat "%d BC" % (ceil(-x))
+call show_labels("counting down", -2000, -20)
+set xformat "Level %d" % (floor(x / 3))
+call show_labels("steps of three", 0, 20)
+
+# Labels which are the axis's value, or a continuous function of it, still have evenly-spaced ticks
+set xformat "%d" % (x)
+call show_labels("integer", 0, 50)
+set xformat "%d" % (floor(x))
+call show_labels("floor", 0, 50)
+set xformat "%.2f" % (x)
+call show_labels("decimal", 0, 1)
+set xformat "%d" % (round(x))
+call show_labels("round", 0, 50)
+
+# Labels which round the axis's value must not be repeated when only a narrow range is shown
+set xformat "%d" % (x)
+call show_labels("narrow integer", 5, 8)
+call show_labels("narrow integer, offset", 5.1, 8.1)
+set xformat "%.0f kg" % (x)
+call show_labels("narrow rounded", 5, 8)
+set xformat "%d" % (x + 0.5)
+call show_labels("narrow rounded offset", 5, 8)
+
+# Labels which never change
+set xformat ""
+call show_labels("blank", 0, 50)
+
+# A logarithmic axis
+t = 1.3253760e9
+set log x
+set xformat "%s" % (time.fromUnix(x).toYear())
+call show_labels("logarithmic years", t / 40, t)
+set nolog x
+
+# Axes which have units. The format expression is given values with units.
+set unit of length km
+set xformat "%d:%02d" % (x / unit(km), (x / unit(km) * 60) % 60)
+set output "test.eps"
+plot [20 * unit(km):23 * unit(km)] 0.5
+foreach item in axisLabels("test.eps") { print item[2]; }
+
+# Graphs of dates
+set xformat "%s" % (time.fromUnix(x).str("%d %b"))
+set xrange [time.fromCalendar(2012, 2, 1, 0, 0, 0):time.fromCalendar(2012, 3, 1, 0, 0, 0)]
+set output "test.eps"
+plot '--' using (time.fromCalendar($1, $2, $3, 0, 0, 0)):4 with linespoints
+2012 2 3 1
+2012 2 13 2
+2012 2 23 0
+END
+foreach item in axisLabels("test.eps") { print item[2]; }
+
+# Ticks may be placed at dates
+set xtics (time.fromCalendar(2012, 2, 14, 0, 0, 0), "Later" time.fromCalendar(2012, 2, 20, 0, 0, 0))
+set output "test.eps"
+plot 0.5
+foreach item in axisLabels("test.eps") { print item[2]; }
+set xtics time.fromCalendar(2012, 2, 2, 0, 0, 0), 7 * 86400
+set output "test.eps"
+plot 0.5
+foreach item in axisLabels("test.eps") { print item[2]; }
+
+# A linked axis which shows dates
+set xtics auto
+set xrange [0:30]
+set xformat auto
+set axis x2 linked x1 using (1.3253760e9 + x * 86400)
+set x2format "%s" % (time.fromUnix(x).str("%d %b"))
+set output "test.eps"
+plot 0.5
+foreach item in axisLabels("test.eps") { print item[2]; }

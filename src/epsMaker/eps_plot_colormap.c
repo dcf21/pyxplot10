@@ -42,6 +42,7 @@
 #include "expressions/traceback_fns.h"
 #include "expressions/expEval.h"
 #include "settings/colors.h"
+#include "settings/axes_fns.h"
 #include "settings/settings.h"
 #include "settings/settingTypes.h"
 #include "settings/withWords_fns.h"
@@ -297,8 +298,9 @@ void eps_plot_colormap_YieldText(EPSComm *x, const dataTable *data, pplset_graph
     pd->C1Axis.HardMinSet = pd->C1Axis.HardMaxSet = 1;
     pd->C1Axis.min = pd->C1Axis.MinFinal = pd->C1Axis.HardMin = CMin;
     pd->C1Axis.max = pd->C1Axis.MaxFinal = pd->C1Axis.HardMax = CMax;
-    pd->C1Axis.DataUnitSet = pd->C1Axis.HardUnitSet = 1;
-    pd->C1Axis.DataUnit = pd->C1Axis.HardUnit = pd->C1Axis.unit = data->firstEntries[2];
+    pplaxis_setDataUnit(&pd->C1Axis, &data->firstEntries[2]);
+    pd->C1Axis.HardUnitSet = 1;
+    pd->C1Axis.HardUnit = pd->C1Axis.unit = pd->C1Axis.DataUnit;
     pd->C1Axis.AxisValueTurnings = 0;
     pd->C1Axis.AxisLinearInterpolation = NULL;
     pd->C1Axis.CrossedAtZero = 0;
