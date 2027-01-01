@@ -1242,7 +1242,9 @@ plot [-pi:2*pi] sin(x)
 
 Note that Pyxplot chooses where to place the ticks along axes to reflect
 significant points in the chosen labelling system. In the example above, they
-are placed at simple multiples and fractions of $\pi$.
+are placed at simple multiples and fractions of $\pi$. Where the format displays a fixed
+number of decimal places, ticks are placed at values which those decimal places
+can represent exactly, if the range of the axis allows this.
 
 \subsubsection{Time axes, and other labels which change in steps}
 \label{sec:time_axes}

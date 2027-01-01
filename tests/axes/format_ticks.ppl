@@ -1,0 +1,60 @@
+# Axes whose labels are continuous functions of position should have ticks where the labels take round values, which the
+# format prints exactly. Print the labels which are placed on various axes.
+load "testlib.ppl"
+set term eps
+set nokey
+set noytics
+set samples 3
+set size ratio 0.1
+set width 14
+
+# Draw an axis between <a> and <b>, and print its labels, together with their positions along the axis's range
+subroutine show_labels(name, a, b) {
+ set output "test.eps"
+ set xrange [a:b]
+ plot 0.5
+ result = name + ":"
+ foreach item in axisLabels("test.eps") {
+  result = result + " %s@%.4g" % (item[2], a + (b - a) * item[0] / (14 / 2.54 * 72))
+ }
+ print result
+}
+
+# Steps should be 1, 2, 2.5 or 5 times a power of ten, rather than fractions of the axis's range
+set xformat "%.2f" % (x)
+call show_labels("decimal", 0, 37)
+set xformat "%.3f" % (x / 3)
+call show_labels("thirds", 0, 10)
+set xformat "%.1f" % (x * pi)
+call show_labels("multiples of pi", 0, 25)
+set xformat "%.1f" % (1.8 * x + 32)
+call show_labels("fahrenheit", 0, 25)
+call show_labels("fahrenheit, offset", 100, 163)
+set xformat "%.1f" % (-x * pi)
+call show_labels("reversed", 0, 25)
+set xformat "%.0f" % (x ** 2)
+call show_labels("squares", 0, 37)
+
+# Ticks should only be placed where their values are printed exactly
+set xformat "%d" % (x)
+call show_labels("integer", 0, 37)
+call show_labels("integer, small", 0, 9)
+
+# Rounding errors should not cause 60 to be printed as 59
+set xformat "%d" % (3.14159 * x - 5)
+call show_labels("integer multiple", 0, 22.752482003207476)
+set xformat "%d" % (-47.373010538367296 * x)
+call show_labels("negative integer multiple", 0, 268)
+set xformat "%.1f%%" % (x)
+call show_labels("percentage", 0, 1.3)
+
+# Circles and clock faces may be divided differently
+set xformat "%.0f" % (x * 180 / pi)
+call show_labels("degrees", 0, 2 * pi)
+set xformat "%.1f" % (x)
+call show_labels("quarter circle", 0, 90)
+
+# Short axes should have at least two labels if possible
+set width 8
+set xformat "%.1f" % (1.8 * x + 32)
+call show_labels("short", 0.5, 90)

@@ -99,6 +99,8 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item The ticks on axes showing times and dates, and any other labels which change in discrete steps, were often in the wrong places, unevenly spaced or missing. They are now placed where the steps occur. See Section~\ref{sec:time_axes}.
 \item Dates could not be used to set the ranges of axes, or the positions of ticks, arrows and labels.
 \item Axes with formats such as {\tt "\%d"\%(x)} sometimes gave adjacent ticks the same label, or had stray minor ticks close to zero.
+\item Axes with formats such as {\tt "\%.1f"\%(x*pi)} sometimes had ticks at unnatural intervals, such as 15.8, or ticks whose labels did not show enough decimal places to give their positions.
+\item Axes with formats such as {\tt "\%d"\%(x*pi)} sometimes had labels which were wrong by one because of rounding errors, e.g.\ 59 in place of 60.
 \item Axes which were linked to an axis which was not in use had a range of zero.
 \item No more than 100 ticks were placed on axes whose tick spacing was set with the {\tt set xtics} command.
 \item The {\tt replot} command could be used on items which are not plots.

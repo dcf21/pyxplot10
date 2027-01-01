@@ -70,15 +70,20 @@
 #define MAX_TICKS_PER_INTERVAL 20 /* Maximum number of ticks which we file in any interval */
 #define MAX_FACTORS            32 /* Maximum number of factors of LogBase which we consider */
 #define FACTOR_MULTIPLY        2.0 /* Factorise LogBase**2, so that 0.00,0.25,0.50,0.75,1.00 is a valid factorisation */
-#define NOT_THROW 9999 /* Value we put in DivOfThrow when a tick isn't dividing throw (to get sorting right) */
+#define NOT_STEP 9999 /* Value we put in StepNum when a tick isn't at a multiple of a natural interval */
 
 
 // Structure used for storing information about a substitution argument in 'set format'
 typedef struct ArgumentInfo {
-    int id, score, NValueChanges, Throw, FactorsThrow[MAX_FACTORS], NFactorsThrow;
-    unsigned char StringArg, ContinuousArg, MinValueSet, MaxValueSet, vetoed, OoM_RangeSet;
+    int id, score, NValueChanges, Nsteps, NstepsAll;
+    // Natural intervals at which ticks might be placed: first <Nsteps> intervals in ascending order, and then others,
+    // up to <NstepsAll> in total, which are only used if none of the former gives enough ticks
+    double steps[MAX_FACTORS];
+    int decimals; // The number of decimal places to which this argument is printed, or -1 if not known
+    unsigned char truncated; // Flag indicating that this argument is printed with %d, which discards any fraction
+    unsigned char StringArg, ContinuousArg, linear, MinValueSet, MaxValueSet, vetoed, OoM_RangeSet;
     int OoM_min, OoM_max;
-    double MinValue, MaxValue; // Work out range of values which this argument takes (aka the 'throw')
+    double MinValue, MaxValue; // Range of values which this argument takes
     double *NumericValues; // Raster of values sampled along axis
     char **StringValues;
 } ArgumentInfo;
@@ -92,7 +97,7 @@ typedef struct ArgLeagueTableEntry {
 // Structure used for storing information about a potential tick which we might put on the axis
 typedef struct PotentialTick {
     int ArgNo; // The argument whose changing is marked by this tick
-    int DivOfThrow; // This tick divides up throw of argument in one of its factors
+    int StepNum; // The number, within <steps>, of the natural interval which this tick marks, or NOT_STEP
     int OoM; // The order of magnitude of the digit which changes on this tick
     int DivOfOoM; // Order of magnitude is being split up into factors of log base
     int IntervalNum; // Number of the interval in which this tick lies
@@ -152,8 +157,8 @@ int compare_PotentialTicks(const void *x, const void *y) {
     ypt = (const PotentialTick *) y;
     if (xpt->ArgNo > ypt->ArgNo) return 1;
     if (xpt->ArgNo < ypt->ArgNo) return -1;
-    if (xpt->DivOfThrow > ypt->DivOfThrow) return 1;
-    if (xpt->DivOfThrow < ypt->DivOfThrow) return -1;
+    if (xpt->StepNum > ypt->StepNum) return 1;
+    if (xpt->StepNum < ypt->StepNum) return -1;
     if (xpt->OoM > ypt->OoM) return -1;
     if (xpt->OoM < ypt->OoM) return 1;
     if (xpt->DivOfOoM > ypt->DivOfOoM) return 1;
@@ -245,7 +250,7 @@ static void TickScheme_sprintf(char *out, const PotentialTick *PotTickList, cons
 //! \param [in] TickOrder - The potential ticks, sorted into order of priority
 //! \param [in] NIntervals - The number of intervals into which the axis is divided
 //! \param [in] ArgNo - The number of the argument of the format expression being divided
-//! \param [in] DivOfThrow - The factor by which the range of the argument is divided
+//! \param [in] StepNum - The number of the natural interval between ticks, or NOT_STEP
 //! \param [in] OoM - The order of magnitude of the step between ticks
 //! \param [in] DivOfOoM - The factor by which the order of magnitude is divided
 //! \param [in] TicksAcceptedIn - The tick scheme to add to
@@ -258,7 +263,7 @@ static void TickScheme_sprintf(char *out, const PotentialTick *PotTickList, cons
 //! \param [out] NTicksOutMinor - Set to the number of minor ticks in the new scheme
 
 static void AddTickScheme(const PotentialTick *PotTickList, const int NPotTicks, const ArgLeagueTableEntry *TickOrder,
-                          const int NIntervals, const int ArgNo, const int DivOfThrow, const int OoM,
+                          const int NIntervals, const int ArgNo, const int StepNum, const int OoM,
                           const int DivOfOoM, const unsigned char *TicksAcceptedIn, unsigned char *TicksAcceptedOut,
                           const unsigned char MAJORminor, const double AxisLength, unsigned char *FLAGacceptable,
                           int *NTicksOutMajor, int *NTicksOutMinor) {
@@ -274,7 +279,7 @@ static void AddTickScheme(const PotentialTick *PotTickList, const int NPotTicks,
     for (int i = 0; i < NPotTicks; i++) {
         id = TickOrder[i].id;
         if ((PotTickList[id].ArgNo == ArgNo) // Test whether potential tick is in newly accepted scheme
-            && (PotTickList[id].DivOfThrow == DivOfThrow) && (PotTickList[id].OoM == OoM) &&
+            && (PotTickList[id].StepNum == StepNum) && (PotTickList[id].OoM == OoM) &&
             (PotTickList[id].DivOfOoM == DivOfOoM) && (MAJORminor || (TicksAcceptedOut[i] == 0))) {
             // Check for ticks accepted immediately to the left of this tick to make sure this point isn't already ticked
             const int IntNum = PotTickList[id].IntervalNum;
@@ -387,6 +392,39 @@ static void tidyMinorTicks(pplset_axis *axis) {
         if (fabs(n - floor(n + 0.5)) * gap / best < tolerance) minor[Nkeep++] = minor[i];
     }
     axis->MTickListStrings[Nkeep] = NULL;
+}
+
+//! avoidTruncation - Find a point on an axis, within rounding error of a tick, where an argument of the axis's format
+//! expression is no closer to zero than its intended value, so that it is not printed as the integer below
+//! \param [in] X - The state of the EPS/PS rendering process for the canvas currently being drawn
+//! \param [in] VarVal - The dummy variable of the axis's format expression
+//! \param [in] expr - The argument of the format expression
+//! \param [in] x - The position of the tick, as a value on the axis
+//! \param [in] target - The intended value of the argument
+//! \param [in] range - The range of values covered by the axis
+//! \return The adjusted position, or <x> if no adjustment is needed or possible
+
+static double avoidTruncation(EPSComm *X, pplObj *VarVal, pplExpr *expr, const double x, const double target,
+                              const double range) {
+    ppl_context *c = X->c;
+    const double unit = 1e-15 * ppl_max(range, fabs(x));
+    for (double nudge = 0; nudge < 2000; nudge = (nudge == 0) ? 1 : (nudge * 10))
+        // Try moving the tick in each direction
+        for (int direction = -1; direction <= 1; direction += 2) {
+            const int stkLevelOld = c->stackPtr;
+            const double xNew = x + direction * nudge * unit;
+            double value = GSL_NAN;
+            int lOp;
+            VarVal->real = xNew;
+            const pplObj *o = ppl_expEval(c, expr, &lOp, 1, X->iterDepth + 1);
+            if ((o == NULL) || c->errStat.status) ppl_tbClear(c);
+            else if ((o->objType == PPLOBJ_NUM) || (o->objType == PPLOBJ_DATE)) value = o->real;
+            ppl_stackClean(c, stkLevelOld); // Discard anything left on the stack
+            if ((target >= 0) ? (value >= target) : (value <= target))
+                // Do not move onto a point where the argument jumps to a different value
+                if (fabs(value - target) < 0.5) return xNew;
+        }
+    return x;
 }
 
 //! AutoTickListFinalise - Convert a tick scheme into the final list of tick positions and labels for an axis
@@ -523,6 +561,11 @@ static int AutoTickListFinalise(EPSComm *X, pplset_axis *axis, const double Unit
                 const double unit = pow(10, floor(log10(range)) - 6);
                 const double rounded = floor(x / unit + 0.5) * unit;
                 if (fabs(rounded - x) < 1e-12 * ppl_max(range, fabs(x))) x = rounded;
+
+                // Likewise, if the tick marks a round value of an argument which is printed with %d, make sure that
+                // rounding errors do not cause, for example, 59.999999999 to be printed as 59
+                if (arg->ContinuousArg && arg->truncated && (axis->format != NULL))
+                    x = avoidTruncation(X, VarVal, formatExp[tick->ArgNo], x, tick->TargetValue, range);
             }
 
             // File this tick
@@ -564,24 +607,162 @@ FAIL:
 //! \param [in,out] N - The number of potential ticks found so far; incremented
 //! \param [in] Nmax - The number of potential ticks which <list> has room for
 //! \param [in] ArgNo - The argument whose changing is marked by this tick
-//! \param [in] DivOfThrow - The factor of the argument's throw which this tick divides it into, or NOT_THROW
+//! \param [in] StepNum - The number of the natural interval which this tick marks, or NOT_STEP
 //! \param [in] OoM - The order of magnitude of the digit which changes on this tick
 //! \param [in] DivOfOoM - The factor of the log base into which the order of magnitude is being split
 //! \param [in] TargetValue - The target value of the argument where this tick should be placed
 //! \param [in] IntervalNum - The number of the interval in which this tick lies
 
-static void addPotentialTick(PotentialTick *list, int *N, const int Nmax, const int ArgNo, const int DivOfThrow,
+static void addPotentialTick(PotentialTick *list, int *N, const int Nmax, const int ArgNo, const int StepNum,
                              const int OoM, const int DivOfOoM, const double TargetValue, const int IntervalNum) {
     // Add the tick, unless the list is full; count it regardless, so that overflow can be detected
     if (*N < Nmax) {
         list[*N].ArgNo = ArgNo;
-        list[*N].DivOfThrow = DivOfThrow;
+        list[*N].StepNum = StepNum;
         list[*N].OoM = OoM;
         list[*N].DivOfOoM = DivOfOoM;
         list[*N].TargetValue = TargetValue;
         list[*N].IntervalNum = IntervalNum;
     }
     (*N)++;
+}
+
+//! addContinuousTick - Add a tick which marks a particular value of a continuous argument to the list of potential
+//! ticks, unless the format expression does not print enough decimal places to display that value. For example,
+//! "%d"%(x) would label a tick at 7.5 as 7.
+//! \param [in,out] list - The list of potential ticks
+//! \param [in,out] N - The number of potential ticks found so far; incremented if the tick is added
+//! \param [in] Nmax - The number of potential ticks which <list> has room for
+//! \param [in] arg - Information about the argument
+//! \param [in] ArgNo - The number of the argument
+//! \param [in] StepNum - The number of the natural interval which this tick marks, or NOT_STEP
+//! \param [in] OoM - The order of magnitude of the digit which changes on this tick
+//! \param [in] DivOfOoM - The factor of the log base into which the order of magnitude is being split
+//! \param [in] TargetValue - The target value of the argument where this tick should be placed
+//! \param [in] IntervalNum - The number of the interval in which this tick lies
+
+static void addContinuousTick(PotentialTick *list, int *N, const int Nmax, const ArgumentInfo *arg, const int ArgNo,
+                              const int StepNum, const int OoM, const int DivOfOoM, const double TargetValue,
+                              const int IntervalNum) {
+    if (arg->decimals >= 0) {
+        const double x = TargetValue * pow(10, arg->decimals);
+        if (fabs(x - floor(x + 0.5)) > 1e-6 * ppl_max(1, fabs(x) * 1e-6)) return;
+    }
+    addPotentialTick(list, N, Nmax, ArgNo, StepNum, OoM, DivOfOoM, TargetValue, IntervalNum);
+}
+
+//! findPrintedDecimals - Work out how many decimal places of each argument of a format expression are printed, by
+//! reading the conversion specifiers in its string, such as %d and %.2f
+//! \param [in] format - The format expression, as text
+//! \param [in] start - The position within <format> of the bracket which opens the list of arguments
+//! \param [in,out] args - Information about each argument; the fields <decimals> and <truncated> are set.
+//! <decimals> is -1 where the number of decimal places is not fixed
+//! \param [in] NArgs - The number of arguments
+
+static void findPrintedDecimals(const char *format, const int start, ArgumentInfo *args, const int NArgs) {
+    int i, end, N = 0;
+    for (i = 0; i < NArgs; i++) {
+        args[i].decimals = -1;
+        args[i].truncated = 0;
+    }
+
+    // Find the quote which closes the string
+    for (end = start; (end > 0) && (format[end] != '\'') && (format[end] != '\"'); end--);
+
+    for (i = 0; (i < end) && (N < NArgs); i++) {
+        int precision = -1;
+        if (format[i] != '%') continue;
+        i++;
+        if (format[i] == '%') continue; // %% is a literal percent sign
+        for (; (i < end) && (strchr("-+ #0123456789", format[i]) != NULL); i++); // Skip flags and field width
+        if (format[i] == '.') {
+            precision = 0;
+            for (i++; (i < end) && (format[i] >= '0') && (format[i] <= '9'); i++)
+                precision = ppl_min(precision * 10 + (format[i] - '0'), 100);
+        }
+        // Arguments cannot be matched to specifiers if widths or precisions are themselves taken from the arguments
+        if (format[i] == '*') {
+            for (i = 0; i < NArgs; i++) {
+                args[i].decimals = -1;
+                args[i].truncated = 0;
+            }
+            return;
+        }
+        if (format[i] == 'd') {
+            args[N].decimals = 0;
+            args[N].truncated = 1;
+        } else if (format[i] == 'f') args[N].decimals = (precision < 0) ? 6 : precision;
+        N++;
+    }
+}
+
+//! findNaturalSteps - Make a list of the natural intervals at which ticks might be placed along a continuous argument:
+//! 1, 2, 2.5 or 5 times a power of ten, together with divisions of clock faces and of circles, if the argument spans a
+//! suitable range
+//! \param [in,out] arg - Information about the argument; the fields <steps>, <Nsteps> and
+//! <NstepsAll> are set
+//! \param [in] MaxTicks - The maximum number of ticks which could fit along the axis
+
+static void findNaturalSteps(ArgumentInfo *arg, const double MaxTicks) {
+    const double mantissas[] = {1, 2, 2.5, 5}, otherMantissas[] = {3, 4, 6, 8};
+    const int cycles[] = {12, 24, 48, 60, 72, 90, 120, 180, 270, 360, 720};
+    const int cycleSteps[] = {3, 6, 12, 15, 30, 45, 60, 90, 180};
+    const double range = arg->MaxValue - arg->MinValue;
+
+    arg->Nsteps = arg->NstepsAll = 0;
+    if ((!arg->MinValueSet) || (!gsl_finite(range)) || (range <= 0)) return;
+    const double minStep = range / MaxTicks;
+
+    // Round numbers
+    for (int OoM = (int) floor(log10(minStep)); arg->Nsteps < MAX_FACTORS / 2; OoM++) {
+        if (pow(10, OoM) > range) break;
+        for (int i = 0; i < 4; i++) {
+            const double step = mantissas[i] * pow(10, OoM);
+            if ((step >= minStep) && (step <= range * (1 + 1e-9))) arg->steps[arg->Nsteps++] = step;
+        }
+    }
+
+    // See whether the argument spans, say, a whole number of hours or a whole circle. The largest value may not quite
+    // be reached; for example, x%60 never equals 60.
+    const double first = floor(arg->MinValue + 1e-10);
+    const int span = (range < 1000) ? (int) ceil(arg->MaxValue - first - 1e-10) : 0;
+    int isCycle = 0;
+    for (int i = 0; i < (int) (sizeof(cycles) / sizeof(cycles[0])); i++)
+        if ((span == cycles[i]) || ((fabs(range - span) < 1e-10) && (span == cycles[i] - 1))) isCycle = cycles[i];
+
+    // Insert the divisions of this cycle into the list, keeping it in order
+    for (int i = 0; isCycle && (i < (int) (sizeof(cycleSteps) / sizeof(cycleSteps[0]))); i++) {
+        const int step = cycleSteps[i];
+        if ((step < minStep) || (step > range) || (isCycle % step != 0) || (fmod(first, step) != 0)) continue;
+        if (arg->Nsteps >= MAX_FACTORS) break;
+        int j = arg->Nsteps++;
+        for (; (j > 0) && (arg->steps[j - 1] > step); j--) arg->steps[j] = arg->steps[j - 1];
+        arg->steps[j] = step;
+    }
+
+    // Add some less natural intervals, for use on short axes where no others give more than one tick
+    arg->NstepsAll = arg->Nsteps;
+    for (int OoM = (int) floor(log10(range)) - 1; OoM <= (int) floor(log10(range)); OoM++)
+        for (int i = 0; i < 4; i++) {
+            const double step = otherMantissas[i] * pow(10, OoM);
+            if ((arg->NstepsAll < MAX_FACTORS) && (step >= minStep) && (step <= range))
+                arg->steps[arg->NstepsAll++] = step;
+        }
+}
+
+//! isLinear - Test whether the value of an argument changes at a constant rate along the length of an axis
+//! \param [in] arg - Information about the argument
+//! \param [in] N - The number of points along the axis where the argument has been evaluated
+//! \return One if the argument is linear, or zero otherwise
+
+static int isLinear(const ArgumentInfo *arg, const int N) {
+    const double first = arg->NumericValues[0];
+    const double change = arg->NumericValues[N - 1] - first;
+    const double tolerance = 1e-9 * fabs(change) + 1e-14 * fabs(first);
+    if ((!gsl_finite(change)) || (change == 0)) return 0;
+    for (int i = 0; i < N; i++)
+        if (!(fabs(arg->NumericValues[i] - first - change * i / (N - 1)) <= tolerance)) return 0;
+    return 1;
 }
 
 //! eps_plot_ticking_parseFormat - Find the substitution arguments within an axis's format expression, which must be of
@@ -830,18 +1011,20 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
     eps_plot_ticking_factorise(pow(LogBase, FACTOR_MULTIPLY), FactorsLogBase, MAX_FACTORS,
                                axis->PhysicalLengthMinor * 1.2, &NFactorsLogBase);
 
-    // Work out throw of each argument (i.e. the spread of values that it takes)
+    // Work out the natural intervals at which ticks might be placed along each continuous argument
     for (i = 0; i < NArgs; i++) {
-        double throw = args[i].MaxValue - args[i].MinValue;
-        if ((fabs(throw -floor(throw +0.5)) < 1e-10) && (fabs(fmod(throw, 2.0) - 1.0) < 0.1)) throw = ceil(throw +0.5);
-        throw = ceil(throw -1e-10);
-        if ((throw > 1e6) || (args[i].MinValue < INT_MIN + 10) || (args[i].MaxValue > INT_MAX - 10))
-            args[i].Throw = 0.0;
-        else args[i].Throw = throw;
-        args[i].MinValue = floor(args[i].MinValue);
-        eps_plot_ticking_factorise(args[i].Throw * pow(LogBase, FACTOR_MULTIPLY - 1), args[i].FactorsThrow, MAX_FACTORS,
-                                   axis->PhysicalLengthMinor * 1.2, &args[i].NFactorsThrow);
+        args[i].linear = args[i].ContinuousArg && isLinear(&args[i], N_STEPS);
+        args[i].Nsteps = args[i].NstepsAll = 0;
+        if (args[i].ContinuousArg) findNaturalSteps(&args[i], axis->PhysicalLengthMinor * 1.2);
     }
+
+    // Ticks should be placed where the format expression prints their exact values, unless there are too few such
+    // places
+    findPrintedDecimals(format, start, args, NArgs);
+    for (i = 0; i < NArgs; i++)
+        if ((args[i].decimals >= 0) &&
+            (!((args[i].MaxValue - args[i].MinValue) * pow(10, args[i].decimals) >= 2)))
+            args[i].decimals = -1;
 
     // Compile scores of how fast each continuous argument moves
     for (j = 1; j < N_STEPS; j++) {
@@ -890,29 +1073,24 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                     else if (!gsl_finite(OoM_m)) OoM = floor(OoM_n);
                     else OoM = floor(ppl_max(OoM_n, OoM_m));
 
-                    // Ticks which mark factors of throw
-                    for (int k = 0; k < args[i].NFactorsThrow; k++) {
-                        const double nd = (args[i].NumericValues[j - 1] - args[i].MinValue) * pow(LogBase,
-                                     FACTOR_MULTIPLY - 1) / args[i].FactorsThrow[k];
-                        n = floor(nd + 0.5);
-                        if ((j == 1) && (fabs(nd - n) < 1e-12)) // A tick should go on the left extreme of the axis
-                        {
-                            addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, k, 0, 0,
-                                             (args[i].MinValue +
-                                              n / pow(LogBase, FACTOR_MULTIPLY - 1) * args[i].FactorsThrow[k]),
-                                             j);
-                        }
-                        n = floor((args[i].NumericValues[j - 1] - args[i].MinValue) *
-                                  pow(LogBase, FACTOR_MULTIPLY - 1) / args[i].FactorsThrow[k]);
-                        m = floor((args[i].NumericValues[j] - args[i].MinValue) * pow(LogBase, FACTOR_MULTIPLY - 1) /
-                                  args[i].FactorsThrow[k]);
-                        // A tick where the value passes a multiple of a factor of its range
-                        if (n != m) {
-                            addPotentialTick(
-                                    PotTickList, &NPotTicks, NPotTicksMax, i, k, 0, 0,
-                                    (args[i].MinValue +
-                                     ((n > m) ? n : m) / pow(LogBase, FACTOR_MULTIPLY - 1) * args[i].FactorsThrow[k]),
-                                    j);
+                    // Ticks which mark multiples of natural intervals
+                    for (int k = 0; k < args[i].NstepsAll; k++) {
+                        const double step = args[i].steps[k];
+                        const double xStep = xn / step, yStep = yn / step;
+                        const double xRound = floor(xStep + 0.5), yRound = floor(yStep + 0.5);
+                        if (!(gsl_finite(xStep) && gsl_finite(yStep))) continue;
+                        if ((j == 1) && (fabs(xStep - xRound) < 1e-9)) {
+                            // A tick should go on the left extreme of the axis
+                            addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, k, 0, 0,
+                                              xRound * step, j);
+                        } else if ((j == N_STEPS - 1) && (fabs(yStep - yRound) < 1e-9)) {
+                            // A tick should go on the right extreme of the axis
+                            addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, k, 0, 0,
+                                              yRound * step, j);
+                        } else if (floor(xStep) != floor(yStep)) {
+                            // A tick where the value passes a multiple of this interval
+                            addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, k, 0, 0,
+                                              ppl_max(floor(xStep), floor(yStep)) * step, j);
                         }
                     }
 
@@ -921,7 +1099,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                         ((args[i].NumericValues[j - 1] == 0) && (j == 1)) ||
                         ((args[i].NumericValues[j - 1] < 0) && (args[i].NumericValues[j] > 0)) ||
                         ((args[i].NumericValues[j - 1] > 0) && (args[i].NumericValues[j] < 0))) {
-                        addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, NOT_THROW, INT_MAX, -10, 0.0,
+                        addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, NOT_STEP, INT_MAX, -10, 0.0,
                                          j); // Zero should be marked in this interval
                         n = 0;
                         ZeroInInterval = 1;
@@ -950,7 +1128,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                                     if ((!args[i].OoM_RangeSet) || (OoM - n > args[i].OoM_max))
                                         args[i].OoM_max = OoM - n;
                                     args[i].OoM_RangeSet = 1;
-                                    addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, NOT_THROW, OoM - n,
+                                    addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, NOT_STEP, OoM - n,
                                                      priority, (floor(xn / divisor + 0.5) * divisor), j);
                                     break;
                                 }
@@ -977,7 +1155,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                                 if ((!args[i].OoM_RangeSet) || (OoM - n < args[i].OoM_min)) args[i].OoM_min = OoM - n;
                                 if ((!args[i].OoM_RangeSet) || (OoM - n > args[i].OoM_max)) args[i].OoM_max = OoM - n;
                                 args[i].OoM_RangeSet = 1;
-                                addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, NOT_THROW, OoM - n, priority,
+                                addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, NOT_STEP, OoM - n, priority,
                                                  (floor(ppl_max(xn, yn) / divisor) * divisor), j);
                                 break;
                             }
@@ -1001,13 +1179,13 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                                     const int priority = (floor(fabs(xn / divisor)) == 0) ? 0 : -1;
                                     // A tick where the value passes a multiple of this fraction
                                     if (xnf != ynf) {
-                                        addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, NOT_THROW, OoM - m,
+                                        addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, NOT_STEP, OoM - m,
                                                          2 * (o + 1) + priority,
                                                          ((xnf > ynf) ? xnf : ynf) * divisor /
                                                                  pow(LogBase, FACTOR_MULTIPLY) * FactorsLogBase[o],
                                                          j);
                                     } else if ((j == 1) && (fabs(floor(xnfd + 0.5) - xnfd) < 1e-12)) {
-                                        addPotentialTick(PotTickList, &NPotTicks, NPotTicksMax, i, NOT_THROW, OoM - m,
+                                        addContinuousTick(PotTickList, &NPotTicks, NPotTicksMax, &args[i], i, NOT_STEP, OoM - m,
                                                          2 * (o + 1) + priority,
                                                          floor(xnfd + 0.5) * divisor / pow(LogBase, FACTOR_MULTIPLY) *
                                                                  FactorsLogBase[o],
@@ -1062,8 +1240,8 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
         // Log the first few potential ticks
         for (i = 0; ((i < NPotTicks) && (i < 50)); i++) {
             ppl_snprintfTrunc(msg, sizeof(msg),
-                              "Tick %7d: Arg %3d DivOfThrow %4d OoM %10d DivOfOoM %3d IntervalNum %3d TargetVal %12.3e",
-                              PotTickList[i].OrderPosition, PotTickList[i].ArgNo, PotTickList[i].DivOfThrow,
+                              "Tick %7d: Arg %3d StepNum %4d OoM %10d DivOfOoM %3d IntervalNum %3d TargetVal %12.3e",
+                              PotTickList[i].OrderPosition, PotTickList[i].ArgNo, PotTickList[i].StepNum,
                               PotTickList[i].OoM, PotTickList[i].DivOfOoM, PotTickList[i].IntervalNum,
                               PotTickList[i].TargetValue);
             ppl_log(&x->c->errcontext, msg);
@@ -1073,11 +1251,11 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
     // Make arrays for noting which ticks have been accepted
     unsigned char *TicksAccepted = (unsigned char *) ppl_memAlloc(NPotTicks);
     unsigned char *TicksAcceptedNew = (unsigned char *) ppl_memAlloc(NPotTicks);
-    unsigned char *TicksAcceptedNewTF = (unsigned char *) ppl_memAlloc(NPotTicks);
+    unsigned char *TicksAcceptedNatural = (unsigned char *) ppl_memAlloc(NPotTicks);
     unsigned char *TicksAcceptedNew2B = (unsigned char *) ppl_memAlloc(NPotTicks);
     unsigned char *TicksAcceptedRough = (unsigned char *) ppl_memAlloc(NPotTicks);
     unsigned char *TicksAcceptedRough2 = (unsigned char *) ppl_memAlloc(NPotTicks);
-    if ((TicksAccepted == NULL) || (TicksAcceptedNew == NULL) || (TicksAcceptedNewTF == NULL) ||
+    if ((TicksAccepted == NULL) || (TicksAcceptedNew == NULL) || (TicksAcceptedNatural == NULL) ||
         (TicksAcceptedNew2B == NULL) || (TicksAcceptedRough == NULL) || (TicksAcceptedRough2 == NULL))
         goto FAIL;
     for (i = 0; i < NPotTicks; i++) TicksAccepted[i] = 0;
@@ -1125,65 +1303,76 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                 }
             } else // Continuous arguments are more complicated
             {
-                int ThrowFactors_Nticks = -1, ThrowFactors_Nticks_minor, ThrowFactors_FactNum = -1;
+                int NaturalStep_Nticks = -1, NaturalStep_Nticks_minor, NaturalStepNum = -1;
                 int Divide_LogBase_Nticks = -1, Divide_LogBase_Nticks_minor = -1;
                 int Nticks_new, Nticks_new_minor;
                 int Nticks_2B_best = -1, Nticks_2B_minor_best = -1;
                 int l_final = 0;
                 int NMajorTicksIn, NMinorTicksIn;
 
-                // Option 1: Divide throw
-                for (int k = 0; k < args[i].NFactorsThrow; k++) {
+                // Option 1: Place ticks at natural intervals
+                CountTicks(TicksAccepted, NPotTicks, &NMajorTicksIn, &NMinorTicksIn);
+                for (int k = 0; k < args[i].NstepsAll; k++) {
+                    int Nmajor, Nminor;
+                    if ((NaturalStepNum >= 0) && (k < args[i].Nsteps)) continue;
+
+                    // Less natural intervals are only considered if the others do not place at least two ticks
+                    if ((k >= args[i].Nsteps) && ((!args[i].linear) || (NaturalStep_Nticks >= NMajorTicksIn + 2))) break;
+
                     acceptable = 1;
                     AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, k, 0, 0, TicksAccepted,
-                                  TicksAcceptedNewTF, 1, axis->PhysicalLengthMajor, &acceptable, &ThrowFactors_Nticks,
-                                  &ThrowFactors_Nticks_minor);
+                                  TicksAcceptedRough, 1, axis->PhysicalLengthMajor, &acceptable, &Nmajor, &Nminor);
                     // Log the result in debugging mode
                     if (DEBUG) {
-                        ppl_snprintfTrunc(msg, sizeof(msg),
-                                          "Dividing throw of %3d into intervals of %.1f produces %d major ticks [%s].",
-                                          args[i].Throw, args[i].FactorsThrow[k] / pow(LogBase, FACTOR_MULTIPLY - 1),
-                                          ThrowFactors_Nticks, acceptable ? "pass" : "fail");
+                        ppl_snprintfTrunc(msg, sizeof(msg), "Natural intervals of %g produce %d major ticks [%s].",
+                                          args[i].steps[k], Nmajor, acceptable ? "pass" : "fail");
                         ppl_log(&x->c->errcontext, msg);
                     }
                     // Use the finest acceptable division
-                    if (acceptable) {
-                        ThrowFactors_FactNum = k;
-                        break;
-                    } else {
-                        ThrowFactors_FactNum = -1;
-                        ThrowFactors_Nticks = -1;
+                    if (acceptable && (Nmajor > NaturalStep_Nticks)) {
+                        NaturalStepNum = k;
+                        NaturalStep_Nticks = Nmajor;
+                        NaturalStep_Nticks_minor = Nminor;
+                        memcpy(TicksAcceptedNatural, TicksAcceptedRough, NPotTicks);
                     }
                 }
 
-                // Minor ticks: Try other factors of throw
-                for (int k = 0; k < ThrowFactors_FactNum; k++) {
+                // If the argument is linear, this is the best way to divide it evenly, provided it gives enough ticks
+                const int useNaturalSteps = args[i].linear && (NaturalStep_Nticks >= NMajorTicksIn + 2);
+
+                // Minor ticks: Try smaller natural intervals
+                for (int k = 0; k < NaturalStepNum; k++) {
                     // Minor ticks must divide the major ticks' interval exactly
-                    if ((args[i].FactorsThrow[ThrowFactors_FactNum] % args[i].FactorsThrow[k]) == 0) {
+                    const double ratio = args[i].steps[NaturalStepNum] / args[i].steps[k];
+                    if (fabs(ratio - floor(ratio + 0.5)) < 1e-6) {
                         acceptable = 1;
-                        AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, k, 0, 0, TicksAcceptedNewTF,
+                        AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, k, 0, 0, TicksAcceptedNatural,
                                       TicksAcceptedRough, 0, axis->PhysicalLengthMinor, &acceptable,
-                                      &ThrowFactors_Nticks, &ThrowFactors_Nticks_minor);
+                                      &NaturalStep_Nticks, &NaturalStep_Nticks_minor);
                         // Log the result in debugging mode
                         if (DEBUG) {
                             ppl_snprintfTrunc(
                                     msg, sizeof(msg),
-                                    "Dividing throw of %3d into intervals of %.1f produces %d minor ticks [%s].",
-                                    args[i].Throw, args[i].FactorsThrow[k] / pow(LogBase, FACTOR_MULTIPLY - 1),
-                                    ThrowFactors_Nticks_minor, acceptable ? "pass" : "fail");
+                                    "Natural intervals of %g produce %d minor ticks [%s].", args[i].steps[k],
+                                    NaturalStep_Nticks_minor, acceptable ? "pass" : "fail");
                             ppl_log(&x->c->errcontext, msg);
                         }
                         // Accept the first acceptable division
                         if (acceptable) {
-                            memcpy(TicksAcceptedNewTF, TicksAcceptedRough, NPotTicks);
+                            memcpy(TicksAcceptedNatural, TicksAcceptedRough, NPotTicks);
                             break;
                         }
                     } else if (DEBUG) {
                         ppl_snprintfTrunc(msg, sizeof(msg),
-                                          "Dividing throw of %3d into intervals of %.1f for minor ticks not allowed.",
-                                          args[i].Throw, args[i].FactorsThrow[k] / pow(LogBase, FACTOR_MULTIPLY - 1));
+                                          "Natural intervals of %g for minor ticks not allowed.", args[i].steps[k]);
                         ppl_log(&x->c->errcontext, msg);
                     }
+                }
+
+                if (useNaturalSteps) {
+                    if (DEBUG) ppl_log(&x->c->errcontext, "Natural intervals accepted, as this argument is linear.");
+                    memcpy(TicksAccepted, TicksAcceptedNatural, NPotTicks);
+                    continue;
                 }
 
                 // Option 2: Divide log base
@@ -1212,11 +1401,11 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                                 l_final = l;
                                 acceptable = 1;
                                 if (!l2)
-                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, k,
+                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, k,
                                                   2 * (l + 1) - 1, TicksAcceptedNew, TicksAcceptedRough, 1,
                                                   axis->PhysicalLengthMajor, &acceptable, &Nticks_2B, &Nticks_2B_minor);
                                 if (acceptable)
-                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, k,
+                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, k,
                                                   2 * (l + 1), l2 ? TicksAcceptedNew : TicksAcceptedRough,
                                                   TicksAcceptedRough, 1, axis->PhysicalLengthMajor, &acceptable,
                                                   &Nticks_2B, &Nticks_2B_minor);
@@ -1261,11 +1450,11 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                                 }
                                 acceptable = 1;
                                 if (!l4)
-                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, k,
+                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, k,
                                                   2 * (l3 + 1) - 1, TicksAcceptedRough, TicksAcceptedRough2, 0,
                                                   axis->PhysicalLengthMinor, &acceptable, &Nticks_2B, &Nticks_2B_minor);
                                 if (acceptable)
-                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, k,
+                                    AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, k,
                                                   2 * (l3 + 1), l4 ? TicksAcceptedRough : TicksAcceptedRough2,
                                                   TicksAcceptedRough2, 0, axis->PhysicalLengthMinor, &acceptable,
                                                   &Nticks_2B, &Nticks_2B_minor);
@@ -1299,7 +1488,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
 
                         // On first pass, add zero with highest order-of-magnitude
                         if (k == args[i].OoM_max + 1) {
-                            AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, INT_MAX, -10,
+                            AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, INT_MAX, -10,
                                           TicksAcceptedNew, TicksAcceptedRough, 1, axis->PhysicalLengthMajor,
                                           &acceptable, &Nticks_new,
                                           &Nticks_new_minor); // Must have zero, if present, with highest OoM
@@ -1312,7 +1501,7 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                         // Add ticks in order of priority, as major ticks until they become too crowded, then as minor
                         // ticks
                         for (int l = -3; l <= 0; l++) {
-                            AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_THROW, k, l,
+                            AddTickScheme(PotTickList, NPotTicks, TickOrder, N_STEPS, i, NOT_STEP, k, l,
                                           TicksAcceptedNew, TicksAcceptedRough, MAJORminor,
                                           MAJORminor ? axis->PhysicalLengthMajor : axis->PhysicalLengthMinor,
                                           &acceptable, &Nticks_new, &Nticks_new_minor);
@@ -1383,8 +1572,8 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                 // Choose which option produced best result
                 if (DEBUG) {
                     ppl_snprintfTrunc(msg, sizeof(msg),
-                                      "Dividing by factors of throw produced %d major ticks (%d minor ticks).",
-                                      ThrowFactors_Nticks, ThrowFactors_Nticks_minor);
+                                      "Dividing into natural intervals produced %d major ticks (%d minor ticks).",
+                                      NaturalStep_Nticks, NaturalStep_Nticks_minor);
                     ppl_log(&x->c->errcontext, msg);
                 }
                 // Log the result of option 2 in debugging mode
@@ -1413,14 +1602,14 @@ void eps_plot_ticking_auto(EPSComm *x, pplset_axis *axis, const double UnitMulti
                     if (DEBUG) ppl_log(&x->c->errcontext, "Option 2A accepted over 2B.");
                 }
 
-                // Factors of throw are best tick scheme
-                if ((ThrowFactors_Nticks > Divide_LogBase_Nticks) ||
-                    ((ThrowFactors_Nticks == Divide_LogBase_Nticks) &&
-                     (ThrowFactors_Nticks_minor > Divide_LogBase_Nticks_minor))) {
-                    if (DEBUG) ppl_log(&x->c->errcontext, "Factors of throw accepted over option 2.");
-                    if (ThrowFactors_Nticks > 0) memcpy(TicksAccepted, TicksAcceptedNewTF, NPotTicks);
+                // Natural intervals are best tick scheme
+                if ((NaturalStep_Nticks > Divide_LogBase_Nticks) ||
+                    ((NaturalStep_Nticks == Divide_LogBase_Nticks) &&
+                     (NaturalStep_Nticks_minor > Divide_LogBase_Nticks_minor))) {
+                    if (DEBUG) ppl_log(&x->c->errcontext, "Natural intervals accepted over option 2.");
+                    if (NaturalStep_Nticks > 0) memcpy(TicksAccepted, TicksAcceptedNatural, NPotTicks);
                 } else {
-                    if (DEBUG) ppl_log(&x->c->errcontext, "Option 2 accepted over factors of throw.");
+                    if (DEBUG) ppl_log(&x->c->errcontext, "Option 2 accepted over natural intervals.");
                     if (Divide_LogBase_Nticks > 0) memcpy(TicksAccepted, TicksAcceptedNew, NPotTicks);
                 }
             }
