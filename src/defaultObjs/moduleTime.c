@@ -232,28 +232,18 @@ void pplfunc_timeIntervalStr(ppl_context *c, pplObj *in, const int nArgs, int *s
         }
     } else // Format not specified
     {
+        // Long intervals do not fit into an int, which can only hold 68 years. Years are taken to have 365 days.
+        const double s = floor(fabs(in[1].real - in[0].real));
+        const double days = floor(s / 86400);
+        const char *units[] = {"year", "day", "hour", "minute", "second"};
+        const double values[] = {floor(days / 365), fmod(days, 365), fmod(floor(s / 3600), 24), fmod(floor(s / 60), 60),
+                                 fmod(s, 60)};
         int i = 0;
-        const int s = (int) fabs(in[1].real - in[0].real);
         out[0] = '\0';
-        int n = s / 3600 / 24;
-        if (n > 1) sprintf(out + i, "%d days", n);
-        else if (n > 0) strcpy(out + i, "1 day");
-        i += strlen(out + i);
-        n = (s / 3600) % 24;
-        if ((n > 0) && (i > 0)) out[i++] = ' ';
-        if (n > 1) sprintf(out + i, "%d hours", n);
-        else if (n > 0) strcpy(out + i, "1 hour");
-        i += strlen(out + i);
-        n = (s / 60) % 60;
-        if ((n > 0) && (i > 0)) out[i++] = ' ';
-        if (n > 1) sprintf(out + i, "%d minutes", n);
-        else if (n > 0) strcpy(out + i, "1 minute");
-        i += strlen(out + i);
-        n = s % 60;
-        if ((n > 0) && (i > 0)) out[i++] = ' ';
-        if (n > 1) sprintf(out + i, "%d seconds", n);
-        else if (n > 0) strcpy(out + i, "1 second");
-        i += strlen(out + i);
+        for (int j = 0; j < 5; j++)
+            if (values[j] > 0)
+                i += snprintf(out + i, 8192 - i, "%s%.0f %s%s", (i > 0) ? " " : "", values[j], units[j],
+                              (values[j] > 1) ? "s" : "");
     }
     pplObjStr(&OUTPUT, 0, 1, out);
 }

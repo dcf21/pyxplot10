@@ -177,6 +177,10 @@
      - The replot command could be used on items which are not plots.
      - Changing calendar or time zone altered the dates on items which were
        already on a multiplot canvas.
+     - time.intervalStr() gave meaningless results for intervals of more than
+       68 years when no format was given. It now also counts in years.
+     - Pyxplot did not work if LaTeX was installed without dvips, and support
+       for FITS files could not be compiled under Fedora.
    - Objects can now be drawn in colors which are partially transparent. The
      functions rgb(), cmyk(), hsb() and gray() take an optional final argument,
      which is the opacity of the color, e.g. rgb(1,0,0,0.5). PNG images which
@@ -218,6 +222,7 @@
      depend on the number of cores used.
    - New command: axis, which draws standalone axes, such as rulers, number
      lines and timelines.
+   - A Dockerfile is provided, to run Pyxplot in a Docker container.
 
 2012 Sep 19: Pyxplot 0.9.2
    - Version 0.9.2 corrects a large number of minor bugs.

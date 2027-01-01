@@ -67,6 +67,7 @@ the source tarball:\index{system requirements}
 \item libpng (version 1.2+) \index{libpng}
 \item libxml2 (version 2.6+) \index{libxml}
 \item pkg-config (or pkgconf, which provides it) \index{pkg-config}
+\item Python (version 3; only needed to compile Pyxplot) \index{Python}
 \item zlib \index{zlib}
 \end{itemize}
 \vspace{0.5cm}
@@ -105,10 +106,10 @@ Linux}\index{installation!under Debian}\index{installation!under Ubuntu}
 
 \vspace{2mm}
 \noindent {\tt gcc}, {\tt ghostscript}, {\tt gv}, {\tt imagemagick}, {\tt libc6-dev}, {\tt libcfitsio-dev},\newline
-\noindent {\tt libfftw3-dev}, {\tt libgsl-dev}, {\tt libkpathsea-dev}, {\tt libpng-dev},\newline
-\noindent {\tt libreadline-dev}, {\tt libxml2-dev}, {\tt make}, {\tt pkgconf}, {\tt poppler-utils},\newline
-\noindent {\tt texlive-fonts-extra}, {\tt texlive-fonts-recommended}, {\tt texlive-latex-extra},\newline
-\noindent {\tt texlive-latex-recommended}, {\tt wget}, {\tt zlib1g-dev}.
+\noindent {\tt libfftw3-dev}, {\tt libgsl-dev}, {\tt libkpathsea-dev}, {\tt libpng-dev}, {\tt libreadline-dev},\newline
+\noindent {\tt libxml2-dev}, {\tt make}, {\tt pkgconf}, {\tt poppler-utils}, {\tt python3},\newline
+\noindent {\tt texlive-fonts-recommended}, {\tt texlive-latex-extra}, {\tt texlive-latex-recommended},\newline
+\noindent {\tt wget}, {\tt zlib1g-dev}.
 \vspace{2mm}
 
 \noindent These packages may be installed from a command prompt by typing, all on one line:
@@ -117,10 +118,13 @@ Linux}\index{installation!under Debian}\index{installation!under Ubuntu}
 sudo apt-get install gcc ghostscript gv imagemagick libc6-dev
        libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev
        libpng-dev libreadline-dev libxml2-dev make pkgconf
-       poppler-utils texlive-fonts-extra texlive-fonts-recommended
+       poppler-utils python3 texlive-fonts-recommended
        texlive-latex-extra texlive-latex-recommended wget
        zlib1g-dev
 \end{verbatim}
+
+\noindent To typeset this manual from the files in the directory {\tt doc}, the
+packages {\tt texlive-fonts-extra} and {\tt texlive-pstricks} are also needed.
 
 \subsection{Displaying plots on the screen in Ubuntu 26.04}
 \index{Ubuntu Linux}\index{AppArmor}
@@ -156,14 +160,15 @@ which use transparent colors can also be displayed in this way.
 \index{Fedora Linux}\index{installation!under Fedora}
 
 Fedora users can install the above software by typing, all on one
-line\footnote{The package names listed here were checked against Fedora~43
-and~44.}:
+line\footnote{The package names listed here were checked against Fedora~44.}:
 
 \begin{verbatim}
 sudo dnf install cfitsio-devel fftw-devel gcc ghostscript
        gsl-devel gv ImageMagick libpng-devel libxml2-devel make
-       pkgconf-pkg-config poppler-utils readline-devel
-       texlive-latex texlive-lib-devel wget2-wget zlib-ng-compat-devel
+       pkgconf-pkg-config poppler-utils python3 readline-devel
+       texlive-collection-fontsrecommended texlive-latex
+       texlive-lib-devel texlive-was wget2-wget which
+       zlib-ng-compat-devel
 \end{verbatim}
 
 \noindent If \latexdcf\ reports that packages or fonts are missing, a larger
@@ -178,6 +183,9 @@ Users of MacOS can find the above software in the following MacPorts packages:
 \noindent {\tt cfitsio}, {\tt fftw-3}, {\tt ghostscript}, {\tt gsl}, {\tt gv}, {\tt ImageMagick}, {\tt libpng},\newline
 \noindent {\tt libxml2}, {\tt pkgconfig}, {\tt poppler}, {\tt readline}, {\tt texlive}, {\tt wget}, {\tt zlib}.
 \vspace{2mm}
+
+\noindent Python~3 is included in Apple's command line developer tools, together with
+the C compiler.
 
 It may then be necessary to run the command
 \begin{verbatim}
@@ -257,5 +265,49 @@ Pyxplot may now be started by any user of the system, simply by typing:
 
 \begin{verbatim}
 pyxplot
+\end{verbatim}
+
+\section{Running Pyxplot in a Docker container}
+\label{sec:docker}
+\index{Docker}\index{installation!using Docker}
+
+If you would rather not install the software listed above, the file {\tt
+Dockerfile} in the source archive builds a Docker container with Pyxplot and
+everything it needs already installed. In the directory where you unpacked
+Pyxplot, type:
+
+\begin{verbatim}
+docker build -t pyxplot:0.10.0 .
+\end{verbatim}
+
+\noindent This downloads around 400\,MB of software, and the finished container takes up
+around 1.6\,GB of disk space.
+
+To run a script, change to the directory which contains it, and type, all on
+one line:
+
+\begin{verbatim}
+docker run --rm -v "$PWD":/data --user $(id -u):$(id -g)
+       pyxplot:0.10.0 pyxplot myscript.ppl
+\end{verbatim}
+
+\noindent Pyxplot sees the current directory as {\tt /data}, and runs there. Plots are
+saved alongside the script and belong to you, but scripts cannot use files which
+are outside this directory.
+
+To use Pyxplot interactively, type, all on one line:
+
+\begin{verbatim}
+docker run --rm -it -v "$PWD":/data --user $(id -u):$(id -g)
+       pyxplot:0.10.0
+\end{verbatim}
+
+\noindent The container cannot display plots on the screen, so they must be saved to
+files using the \indcmdt{set terminal} and the \indcmdt{set output}.
+
+To run Pyxplot's automated tests in the container, type:
+
+\begin{verbatim}
+docker run --rm --init -w /pyxplot pyxplot:0.10.0 make test
 \end{verbatim}
 

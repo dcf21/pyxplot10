@@ -1350,8 +1350,9 @@ which specifies the textual format in which the time interval should be
 represented. If no format is supplied, then the following verbose format is
 used:
 \vspace{3mm}\newline
-\noindent {\tt "\%Y years \%d days \%h hours \%m minutes and \%s seconds"}
+\noindent {\tt "\%Y years \%d days \%h hours \%m minutes \%s seconds"}
 \vspace{3mm}\newline
+Any units which are zero are left out.
 Table~\ref{tab:time_diff_string_subs} lists the tokens which are substituted
 for various parts of the time interval. The following examples demonstrate the
 use of the function:

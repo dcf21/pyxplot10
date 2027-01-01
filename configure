@@ -231,11 +231,13 @@ fi
 # 14. CHECK TO SEE WHETHER THIS SYSTEM HAS CFITSIO HEADERS
 
 echo $ECHO_N "Checking for libcfitsio-dev    ............. $ECHO_C"
-if printf '#include <fitsio.h>\nint main() { return 0; }\n' | gcc -x c - -o conf.out > conf.stdout 2> conf.stderr
+# Some systems, such as Fedora, place the header files in a subdirectory, which pkg-config knows about
+fitsio_cflags=`pkg-config --cflags cfitsio 2> /dev/null`
+if printf '#include <fitsio.h>\nint main() { return 0; }\n' | gcc ${fitsio_cflags} -x c - -o conf.out > conf.stdout 2> conf.stderr
 then
  rm -f conf.*
  echo "YES"
- echo "HAVE_FITSIO=-D HAVE_FITSIO=1" >> Makefile
+ echo "HAVE_FITSIO=-D HAVE_FITSIO=1 ${fitsio_cflags}" >> Makefile
  echo "LINK_FITSIO=-lcfitsio" >> Makefile
 else
  rm -f conf.*

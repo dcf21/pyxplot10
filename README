@@ -71,6 +71,7 @@ It requires that the following software packages (not included) be installed:
 - libpng                     (version 1.2+)
 - libxml2                    (version 2.6+)
 - pkg-config                 (or pkgconf, which provides it)
+- Python                     (version 3; only needed to compile Pyxplot)
 - zlib
 
 It is also strongly recommended that the following software packages be
@@ -103,13 +104,16 @@ Debian and Ubuntu users can find the above software in the following packages
 
 gcc, ghostscript, gv, imagemagick, libc6-dev, libcfitsio-dev, libfftw3-dev,
 libgsl-dev, libkpathsea-dev, libpng-dev, libreadline-dev, libxml2-dev, make,
-pkgconf, poppler-utils, texlive-fonts-extra, texlive-fonts-recommended,
+pkgconf, poppler-utils, python3, texlive-fonts-recommended,
 texlive-latex-extra, texlive-latex-recommended, wget, zlib1g-dev.
 
 These packages may be installed from a command prompt by typing, all on one
 line:
 
-sudo apt-get install gcc ghostscript gv imagemagick libc6-dev libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev libpng-dev libreadline-dev libxml2-dev make pkgconf poppler-utils texlive-fonts-extra texlive-fonts-recommended texlive-latex-extra texlive-latex-recommended wget zlib1g-dev
+sudo apt-get install gcc ghostscript gv imagemagick libc6-dev libcfitsio-dev libfftw3-dev libgsl-dev libkpathsea-dev libpng-dev libreadline-dev libxml2-dev make pkgconf poppler-utils python3 texlive-fonts-recommended texlive-latex-extra texlive-latex-recommended wget zlib1g-dev
+
+To typeset the manual in the directory doc/, the packages texlive-fonts-extra
+and texlive-pstricks are also needed.
 
 Users of Ubuntu 26.04 need to change the system's AppArmor security settings
 for Pyxplot to be able to display plots on the screen. Ubuntu 26.04 confines
@@ -135,9 +139,9 @@ which use transparent colors can also be displayed in this way.
 FEDORA
 
 Fedora users can find the above software in the following packages (names
-checked against Fedora 43 and 44):
+checked against Fedora 44):
 
-sudo dnf install cfitsio-devel fftw-devel gcc ghostscript gsl-devel gv ImageMagick libpng-devel libxml2-devel make pkgconf-pkg-config poppler-utils readline-devel texlive-latex texlive-lib-devel wget2-wget zlib-ng-compat-devel
+sudo dnf install cfitsio-devel fftw-devel gcc ghostscript gsl-devel gv ImageMagick libpng-devel libxml2-devel make pkgconf-pkg-config poppler-utils python3 readline-devel texlive-collection-fontsrecommended texlive-latex texlive-lib-devel texlive-was wget2-wget which zlib-ng-compat-devel
 
 If LaTeX reports that packages or fonts are missing, install a larger TeX Live
 scheme, e.g. texlive-scheme-medium.
@@ -148,6 +152,9 @@ Users of MacOS can find the above software in the following MacPorts packages:
 
 cfitsio, fftw-3, ghostscript, gsl, gv, ImageMagick, libpng, libxml2,
 pkgconfig, poppler, readline, texlive, wget, zlib.
+
+Python 3 is included in Apple's command line developer tools, together with the
+C compiler.
 
 It may then be necessary to run the command
 
@@ -209,6 +216,36 @@ Pyxplot may now be started by any system user, simply by typing:
 
 pyxplot
 
+
+3B. RUNNING PYXPLOT IN A DOCKER CONTAINER
+
+If you would rather not install the software listed above, the file Dockerfile
+builds a Docker container with Pyxplot and everything it needs already
+installed. In the directory where you unpacked Pyxplot, type:
+
+docker build -t pyxplot:0.10.0 .
+
+This downloads around 400 MB of software, and the finished container takes up
+around 1.6 GB of disk space.
+
+To run a script, change to the directory which contains it, and type:
+
+docker run --rm -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.0 pyxplot myscript.ppl
+
+Pyxplot sees the current directory as /data, and runs there. Plots are saved
+alongside the script and belong to you, but scripts cannot use files which are
+outside this directory.
+
+To use Pyxplot interactively, type:
+
+docker run --rm -it -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.0
+
+The container cannot display plots on the screen, so they must be saved to
+files, e.g. by typing "set terminal png" and "set output 'myplot.png'".
+
+To run Pyxplot's automated tests in the container, type:
+
+docker run --rm --init -w /pyxplot pyxplot:0.10.0 make test
 
 
 4. FURTHER INFORMATION

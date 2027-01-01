@@ -103,9 +103,11 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item No more than 100 ticks were placed on axes whose tick spacing was set with the {\tt set xtics} command.
 \item The {\tt replot} command could be used on items which are not plots.
 \item Changing calendar or time zone altered the dates on items which were already on a multiplot canvas.
+\item {\tt time.intervalStr()} gave meaningless results for intervals of more than 68 years when no format was given. It now also counts in years.
+\item Pyxplot did not work if \latexdcf\ was installed without {\tt dvips}, and support for FITS files could not be compiled under Fedora.
 \end{itemize}
 
-It also adds the \indcmdt{axis}, which draws standalone axes such as rulers, number lines and timelines. See Section~\ref{sec:axis_command}.
+It also adds the \indcmdt{axis}, which draws standalone axes such as rulers, number lines and timelines. See Section~\ref{sec:axis_command}. A {\tt Dockerfile} is provided, to run Pyxplot in a Docker container: see Section~\ref{sec:docker}.
 
 \noindent Objects can now be drawn in colors which are partially transparent. The functions {\tt rgb()}, {\tt cmyk()}, {\tt hsb()} and {\tt gray()} take an optional final argument, which is the opacity of the color, e.g.\ {\tt rgb(1,0,0,0.5)}. PNG images which are partially transparent can be placed on multiplot canvases. Transparency is not supported by the PostScript language, so objects appear opaque in EPS and PS files in most software. See Section~\ref{sec:transparency}.
 

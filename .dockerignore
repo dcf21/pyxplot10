@@ -1,0 +1,34 @@
+# Files which are not copied into the Docker container. Anything built outside the container must be left out, because it
+# may not work inside it.
+
+.git
+.github
+.idea
+
+/Makefile
+/bin
+/obj
+/src/parser/cmdList.c
+/src/parser/cmdList.h
+/src/settings/epsColors.c
+/src/settings/epsColors.h
+
+**/__pycache__
+**/*.pyc
+
+/doc/examples/eps
+/doc/examples/tex
+/doc/fragments/tex
+/doc/*.aux
+/doc/*.dvi
+/doc/*.idx
+/doc/*.ilg
+/doc/*.ind
+/doc/*.lob
+/doc/*.loe
+/doc/*.lof
+/doc/*.log
+/doc/*.out
+/doc/*.pdf
+/doc/*.ps
+/doc/*.toc

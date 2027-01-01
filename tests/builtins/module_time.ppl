@@ -14,6 +14,8 @@ assert time.fromCalendar(1969, 12, 31, 23, 59, 58).toSecond() == 58  # Times bef
 d2 = time.fromCalendar(2000, 1, 3, 13, 30, 15)
 assert approx(time.interval(d2, d), (2 * 24 + 1.5) * unit(hour) + 15 * unit(s))
 assert time.intervalStr(d2, d) == "2 days 1 hour 30 minutes 15 seconds"
+# Intervals of more than 68 years do not fit into a 32-bit number of seconds
+assert time.intervalStr(d + 36501*unit(day) + 2*unit(s), d) == "100 years 1 day 2 seconds"
 assert time.intervalStr(d2, d, "%D days %h hours %m minutes %s seconds; %H hours") == "2 days 1 hours 30 minutes 15 seconds; 49 hours"
 assert time.string(d, "%Y-%m-%d %H:%M") == "2000-01-1 12:00"
 assert time.string(d).len() > 0

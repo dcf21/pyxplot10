@@ -59,7 +59,9 @@ unsigned char ppl_kpse_PathRecursive[N_FILE_TYPES][MAX_PATHS];
 
 void ppl_kpse_wrap_init(const ppl_context *c) {
 #ifdef HAVE_KPATHSEA
-    kpse_set_program_name("dvips", "dvips");
+    // Use the settings for dvips, but tell the library where the latex executable is, not dvips. It finds TeX's files
+    // relative to the executable, and exits if it does not exist. Some systems install latex without dvips.
+    kpse_set_program_name(LATEX_COMMAND, "dvips");
 #else
     char msg[PPL_MSG_LENGTH];
     const char *FileTypes[N_FILE_TYPES] = {"tfm", "pfa", "pfb", "map", "enc"};
