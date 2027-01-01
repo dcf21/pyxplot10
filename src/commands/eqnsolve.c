@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include <gsl/gsl_errno.h>
+#include <gsl/gsl_math.h>
 #include <gsl/gsl_multimin.h>
 
 #include "commands/eqnsolve.h"
@@ -116,9 +117,20 @@ typedef struct MMComm {
     pplObj first[EQNSOLVE_MAXDIMS];
     unsigned char isFirst[EQNSOLVE_MAXDIMS];
     double WorstScore;
+    double scale[EQNSOLVE_MAXDIMS]; // The scale on which to compare the two sides of each equation; zero if not yet set
+    double largest[EQNSOLVE_MAXDIMS]; // The largest size that either side of each equation has had
+    int updateScales;               // Flag indicating that the next evaluation should update the scales
+    int compareLogs;                // Flag indicating that the sides of equations should be compared logarithmically
+    double worstResidual;           // The largest fractional mismatch in any equation, in the latest evaluation
     int warnPos, warnExprId, warnExprNo; // One final algebra error is allowed to produce a warning
     char warntext[LSTR_LENGTH];
 } MMComm;
+
+// Equations are satisfied if the difference between their two sides is less than this fraction of their size
+#define SOLVE_TOLERANCE 1e-3
+
+// The scale to use when comparing the two sides of equations logarithmically, whatever their size
+#define LOGARITHMIC_SCALE 1e-200
 
 #define WORSTSCORE_INIT -(DBL_MAX / 1e10)
 
@@ -153,13 +165,35 @@ static char *printParameterValues(MMComm *data, char *output) {
     return output;
 }
 
-//! twinLog - A logarithm which is extended smoothly to values below 1e-200 (including zero and negative values), so
-//! that it can be used to compare values on a logarithmic scale without failing
-//! \param [in] x - The value
-//! \return log(x) for x > 1e-200, or a reflection of the logarithm about x = 1e-200 otherwise
+//! equationMismatch - Measure how far apart the two sides of an equation are. Differences much smaller than <scale>
+//! are measured linearly, so that parts of the equation which should be zero are not sensitive to rounding errors.
+//! Values much larger than <scale> are compared logarithmically, to help find solutions which are many orders of
+//! magnitude different from the initial guess.
+//! \param [in] left - The left side of the equation
+//! \param [in] right - The right side of the equation
+//! \param [in] scale - The size of the numbers in the equation
+//! \return The sum of the squares of the mismatches in the real and imaginary parts
 
-static double twinLog(const double x) {
-    return (x > 1e-200) ? log(x) : (2 * log(1e-200) - log(2e-200 - x));
+static double equationMismatch(const pplObj *left, const pplObj *right, const double scale) {
+    return gsl_pow_2(asinh(left->real / scale) - asinh(right->real / scale)) +
+           gsl_pow_2(asinh(left->imag / scale) - asinh(right->imag / scale));
+}
+
+//! updateEquationScale - Update the scale on which the two sides of an equation are compared. This is the size of
+//! the smaller side, unless it is zero. It is updated at the start of each pass of the minimiser, but never reduced,
+//! as otherwise it would tend to zero in equations where both sides are zero at the solution.
+//! \param [in|out] scale - The scale, which is zero if it has not yet been set
+//! \param [in] left - The left side of the equation
+//! \param [in] right - The right side of the equation
+
+static void updateEquationScale(double *scale, const pplObj *left, const pplObj *right) {
+    const double sizeLeft = hypot(left->real, left->imag);
+    const double sizeRight = hypot(right->real, right->imag);
+    double size = ppl_min(sizeLeft, sizeRight);
+
+    // If one side is zero, use the size of the other, but only if we do not already have a scale
+    if ((size == 0) && (*scale == 0)) size = ppl_max(sizeLeft, sizeRight);
+    if (gsl_finite(size) && (size > *scale)) *scale = size;
 }
 
 //! MultiMinSlave - Cost function passed to the GSL minimiser by the solve, minimise and maximise commands. It sets
@@ -199,6 +233,7 @@ static double MultiMinSlave(const gsl_vector *x, void *params) {
     }
 
     // Evaluate each expression, or each side of each equation
+    data->worstResidual = 0;
     for (int i = 0; i < data->Nexprs; i++) {
         pplObj *tmp = ppl_expEval(c, data->expr1[i], &lastOpAssign, 0, data->iterDepth + 1);
 
@@ -263,10 +298,20 @@ static double MultiMinSlave(const gsl_vector *x, void *params) {
                 return GSL_NAN;
             }
 
-            // Add the squared difference between the logarithms of the two sides, for both the real and imaginary parts
-            accumulator += pow(twinLog(output1.real) - twinLog(output2.real),
-                               2); // Minimise sum of square deviations of many equations
-            accumulator += pow(twinLog(output1.imag) - twinLog(output2.imag), 2);
+            // Add the mismatch between the two sides of the equation to the score
+            if (data->updateScales) updateEquationScale(&data->scale[i], &output1, &output2);
+            const double scale = (data->scale[i] > 0) ? data->scale[i] : 1;
+            accumulator += equationMismatch(&output1, &output2, data->compareLogs ? LOGARITHMIC_SCALE : scale);
+
+            // Keep a note of how well the worst of the equations is satisfied. If one side is zero, the only indication
+            // of what is a small mismatch is how large the other side has been at other positions.
+            const double sizeLeft = hypot(output1.real, output1.imag);
+            const double sizeRight = hypot(output2.real, output2.imag);
+            double size = ppl_max(scale, ppl_max(sizeLeft, sizeRight));
+            if (gsl_finite(size)) data->largest[i] = ppl_max(data->largest[i], size);
+            if (ppl_min(sizeLeft, sizeRight) == 0) size = data->largest[i];
+            const double residual = hypot(output1.real - output2.real, output1.imag - output2.imag) / size;
+            data->worstResidual = ppl_max(data->worstResidual, residual);
             squareroot = 1;
         } else {
             // Remember the units of the expression the first time, and check they stay the same afterwards
@@ -300,6 +345,22 @@ static double MultiMinSlave(const gsl_vector *x, void *params) {
         if (data->WorstScore < output) data->WorstScore = output;
     }
     return output;
+}
+
+//! realToSearchSpace - Transform one component of a free parameter into the coordinate system of the minimiser. This
+//! is the same as ppl_optimise_RealToLog(), except that components which are zero, or much smaller than the other
+//! component of a complex number, are not normalised by their own size, as the minimiser could then hardly move them.
+//! \param [in] in - The value of the component
+//! \param [in] size - The size of the parameter, including both of its components
+//! \param [in] iter - The number of the current pass of the minimiser, which selects the transformation
+//! \param [out] norm - Set to the normalisation used, on passes where the parameter is normalised
+//! \return The transformed value of the component
+
+static double realToSearchSpace(const double in, const double size, const int iter, double *norm) {
+    const double transformed = ppl_optimise_RealToLog(in, iter, norm);
+    if ((iter != 1) && (iter < 4)) return transformed;
+    *norm = (size > 0) ? ppl_max(1e-200, size) : 1;
+    return in / (*norm);
 }
 
 //! multiMinIterate - Run the GSL simplex minimiser repeatedly, in a sequence of coordinate systems, until the
@@ -342,14 +403,16 @@ static void multiMinIterate(MMComm *commlink, const parserLine *pl) {
         // Transfer starting guess values from fitting variables into gsl_vector x
         if (c->set->term_current.ComplexNumbers == SW_ONOFF_OFF) {
             for (i = 0; i < commlink->Nfitvars; i++)
-                gsl_vector_set(x, i, ppl_optimise_RealToLog(commlink->fitvar[i]->real, iter2, &commlink->norm[i]));
+                gsl_vector_set(x, i, realToSearchSpace(commlink->fitvar[i]->real, fabs(commlink->fitvar[i]->real),
+                                                       iter2, &commlink->norm[i]));
         } else {
             // Each variable takes two elements of the vector
             for (i = 0; i < commlink->Nfitvars; i++) {
+                const double size = hypot(commlink->fitvar[i]->real, commlink->fitvar[i]->imag);
                 gsl_vector_set(x, 2 * i,
-                               ppl_optimise_RealToLog(commlink->fitvar[i]->real, iter2, &commlink->norm[2 * i]));
+                               realToSearchSpace(commlink->fitvar[i]->real, size, iter2, &commlink->norm[2 * i]));
                 gsl_vector_set(x, 2 * i + 1,
-                               ppl_optimise_RealToLog(commlink->fitvar[i]->imag, iter2, &commlink->norm[2 * i + 1]));
+                               realToSearchSpace(commlink->fitvar[i]->imag, size, iter2, &commlink->norm[2 * i + 1]));
             }
         }
 
@@ -358,6 +421,16 @@ static void multiMinIterate(MMComm *commlink, const parserLine *pl) {
             if (fabs(gsl_vector_get(x, i)) > 1e-6) gsl_vector_set(ss, i, 0.05 * gsl_vector_get(x, i));
             else gsl_vector_set(ss, i, 0.05); // Avoid having a stepsize of zero
         }
+
+        // Update the scales on which the two sides of each equation are compared
+        commlink->updateScales = 1;
+        commlink->compareLogs = 0;
+        MultiMinSlave(x, (void *) commlink);
+        commlink->updateScales = 0;
+
+        // If the first two passes did not find a solution, it may be many orders of magnitude different from the
+        // initial guess. The third pass, which searches logarithmically, works best if the score is also logarithmic.
+        commlink->compareLogs = (iter2 == 3) && (commlink->worstResidual > SOLVE_TOLERANCE);
 
         // Create the minimiser, starting from the current values of the variables
         s = gsl_multimin_fminimizer_alloc(T, fn.n);
@@ -413,6 +486,9 @@ static void multiMinIterate(MMComm *commlink, const parserLine *pl) {
             }
         }
 
+        // Evaluate the expressions at the best-fit position, to find out how well any equations are satisfied
+        MultiMinSlave(s->x, (void *) commlink);
+
         // Free the minimiser before the next pass
         gsl_multimin_fminimizer_free(s);
         s = NULL;
@@ -420,9 +496,14 @@ static void multiMinIterate(MMComm *commlink, const parserLine *pl) {
              ((commlink->GoneNaN == 0) && (!status) && (size < sizelast2) &&
               (iter2 < 20))); // Iterate 2 times, and then see whether size carries on getting smaller
 
-    // Too many passes means the minimiser failed to converge
-    if (iter2 >= 20) status = 1;
-    // Report a failure to converge
+    // Too many passes means the minimiser failed to converge, unless it has nonetheless solved some equations
+    const int solved = (commlink->expr2[0] != NULL) && (commlink->worstResidual <= SOLVE_TOLERANCE);
+    if ((!status) && (iter2 >= 20) && (!solved)) {
+        ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff),
+                          "Failed to converge. The answer was still changing after %d attempts.", (int) iter2);
+        ppl_tbAdd(c, pl->srcLineN, pl->srcId, pl->srcFname, 0, ERR_NUMERICAL, 0, pl->linetxt, "");
+    }
+    // Report any other failure of the minimiser
     if (status) {
         ppl_snprintfTrunc(c->errStat.errBuff, sizeof(c->errStat.errBuff), "Failed to converge. GSL returned error: %s",
                           gsl_strerror(status));
@@ -497,6 +578,9 @@ static void minOrMax(ppl_context *c, const parserLine *pl, const parserOutput *i
     commlink.sign = sign;
     commlink.isFirst[0] = 1;
     commlink.warnPos = -1;
+    commlink.updateScales = 0;
+    commlink.compareLogs = 0;
+    commlink.worstResidual = 0;
     commlink.GoneNaN = 0;
     commlink.WorstScore = WORSTSCORE_INIT;
     pplObjNum(&commlink.first[0], 0, 0, 0);
@@ -601,11 +685,16 @@ void ppl_directive_solve(ppl_context *c, const parserLine *pl, const parserOutpu
     // Minimise the mismatch between the two sides of the equations
     commlink.sign = 1.0;
     commlink.warnPos = -1;
+    commlink.updateScales = 0;
+    commlink.compareLogs = 0;
+    commlink.worstResidual = 0;
     commlink.GoneNaN = 0;
     commlink.WorstScore = WORSTSCORE_INIT;
     // Each equation has not yet been evaluated
     for (int i = 0; i < commlink.Nexprs; i++) {
         commlink.isFirst[i] = 1;
+        commlink.scale[i] = 0;
+        commlink.largest[i] = 0;
         pplObjNum(&commlink.first[i], 0, 0, 0);
     }
 
@@ -625,6 +714,12 @@ void ppl_directive_solve(ppl_context *c, const parserLine *pl, const parserOutpu
 
     // Pass on any warning
     if (commlink.warnPos >= 0) ppl_warning(&c->errcontext, ERR_NUMERICAL, commlink.warntext);
+
+    // Warn the user if we did not find a solution. If there are more equations than variables, this is not unexpected,
+    // and we return the best compromise.
+    if ((commlink.Nexprs <= commlink.Nfitvars) && !(commlink.worstResidual <= SOLVE_TOLERANCE))
+        ppl_warning(&c->errcontext, ERR_NUMERICAL,
+                    "The solve command did not find a solution. The values returned do not satisfy the equations.");
     return;
 }
 

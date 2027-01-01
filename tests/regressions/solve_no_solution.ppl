@@ -1,0 +1,4 @@
+# Test that the solve command warns the user if it does not find a solution
+# test: status=0
+solve x**2 = -1 via x
+solve sin(x) = 2 via x

@@ -94,7 +94,7 @@ END
 
 plot
 
-text r"\parbox{10cm}{$\bf\dagger$ -- Although the {\tt gif} image format is not lossy in the traditional sense, it reduces the number of colors to a palette of no more than 256~unique colors. Thus, whilst it is lossless for images which only contain small numbers of unique colors, some color distortion may occur in colorful images.\vspace{2mm}\newline$\bf\ddagger$ -- The {\tt svg} terminal is experimental and may be unstable. It relies upon the use of the {\tt svg} output device in ghostscript, which may not be present on all systems.}" at -4,-0.5 hal l val t
+text r"\parbox{10cm}{$\bf\dagger$ -- Although the {\tt gif} image format is not lossy in the traditional sense, it reduces the number of colors to a palette of no more than 256~unique colors. Thus, whilst it is lossless for images which only contain small numbers of unique colors, some color distortion may occur in colorful images.\vspace{2mm}\newline$\bf\ddagger$ -- The {\tt svg} terminal requires the program {\tt pdftocairo}, which is part of the Poppler package, to have been present when Pyxplot was installed.}" at -4,-0.5 hal l val t
 
 set display
 refresh

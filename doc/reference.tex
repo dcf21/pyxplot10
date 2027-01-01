@@ -73,7 +73,7 @@ spelt {\tt grey}, etc.
 The {\tt ?} symbol is a shortcut to the {\tt help} command.
 
 
-\section{!}\indcmd{!}
+\section{!}\indcmd{"!}
 
 \begin{verbatim}
 ! <shell command>
@@ -4065,6 +4065,11 @@ nonetheless finds a compromise solution:
 \vspace{3mm}
 \input{fragments/tex/ref_solve3.tex}
 \vspace{3mm}
+
+\noindent If there are at least as many variables as equations, Pyxplot displays a
+warning if the values which it returns do not satisfy the equations, as this
+usually means that they have no solution, or that a better initial guess is
+needed.
 
 When complex arithmetic is enabled, the {\tt solve} command allows each of the
 variables being fitted to take any value in the complex plane, and thus the

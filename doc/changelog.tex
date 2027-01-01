@@ -39,6 +39,7 @@ Version 0.10.0 is a major refactoring of Pyxplot's source code, which has been r
 \item {\tt texify()} inserted an empty {\tt \textbackslash mathrm\{\}} after function calls.
 \item Dictionary items without values, e.g.\ {\tt \{'a':1, 'b'\}}, and ternary operators without a colon, e.g.\ {\tt 1 ? 2}, gave misleading error messages instead of syntax errors.
 \item Warnings about the ranges of logarithmic axes were given twice.
+\item The {\tt solve} command often gave wrong answers when complex arithmetic was enabled. It now also displays a warning if it does not find a solution.
 \item {\tt acosh()} returned zero for all real arguments.
 \item {\tt besseli()} and {\tt besselk()} returned exponentially scaled values.
 \item Type objects all compared as equal, e.g.\ {\tt types.number == types.string}.

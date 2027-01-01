@@ -1,0 +1,2 @@
+file 'solve_no_solution.ppl':3: Numerical warning: The solve command did not find a solution. The values returned do not satisfy the equations.
+file 'solve_no_solution.ppl':4: Numerical warning: The solve command did not find a solution. The values returned do not satisfy the equations.

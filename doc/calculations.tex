@@ -1002,6 +1002,11 @@ nonetheless finds a compromise solution:
 \input{fragments/tex/calc_solve3.tex}
 \vspace{3mm}
 
+\noindent If there are at least as many variables as equations, Pyxplot displays a
+warning if the values which it returns do not satisfy the equations, as this
+usually means that they have no solution, or that a better initial guess is
+needed.
+
 When complex arithmetic is enabled, the \indcmdt{solve} allows each of the
 variables being fitted to take any value in the complex plane, and thus the
 number of dimensions of the fitting problem is effectively doubled -- the real

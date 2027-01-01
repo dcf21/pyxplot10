@@ -22,6 +22,8 @@
        operators without a colon, e.g. 1 ? 2, gave misleading error messages
        instead of syntax errors.
      - Warnings about the ranges of logarithmic axes were given twice.
+     - The solve command often gave wrong answers when complex arithmetic was
+       enabled. It now also displays a warning if it does not find a solution.
      - acosh() returned zero for all real arguments.
      - besseli() and besselk() returned exponentially scaled values.
      - Type objects all compared as equal, e.g. types.number == types.string.
