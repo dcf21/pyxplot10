@@ -227,8 +227,8 @@ machine, or contact your system administrator.\index{installation!user-level}
 \item Unpack the distributed .tar.gz:
 
 \begin{verbatim}
-tar xvfz pyxplot_0.10.0.tar.gz
-cd pyxplot-0.10.0
+tar xvfz pyxplot_0.10.1.tar.gz
+cd pyxplot-0.10.1
 \end{verbatim}
 
 \item Run the installation script:
@@ -277,7 +277,7 @@ everything it needs already installed. In the directory where you unpacked
 Pyxplot, type:
 
 \begin{verbatim}
-docker build -t pyxplot:0.10.0 .
+docker build -t pyxplot:0.10.1 .
 \end{verbatim}
 
 \noindent This downloads around 400\,MB of software, and the finished container takes up
@@ -288,7 +288,7 @@ one line:
 
 \begin{verbatim}
 docker run --rm -v "$PWD":/data --user $(id -u):$(id -g)
-       pyxplot:0.10.0 pyxplot myscript.ppl
+       pyxplot:0.10.1 pyxplot myscript.ppl
 \end{verbatim}
 
 \noindent Pyxplot sees the current directory as {\tt /data}, and runs there. Plots are
@@ -299,7 +299,7 @@ To use Pyxplot interactively, type, all on one line:
 
 \begin{verbatim}
 docker run --rm -it -v "$PWD":/data --user $(id -u):$(id -g)
-       pyxplot:0.10.0
+       pyxplot:0.10.1
 \end{verbatim}
 
 \noindent The container cannot display plots on the screen, so they must be saved to
@@ -308,6 +308,6 @@ files using the \indcmdt{set terminal} and the \indcmdt{set output}.
 To run Pyxplot's automated tests in the container, type:
 
 \begin{verbatim}
-docker run --rm --init -w /pyxplot pyxplot:0.10.0 make test
+docker run --rm --init -w /pyxplot pyxplot:0.10.1 make test
 \end{verbatim}
 

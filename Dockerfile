@@ -20,11 +20,11 @@
 
 # Builds a container in which Pyxplot is installed, together with everything it depends upon:
 #
-#     docker build -t pyxplot:0.10.0 .
+#     docker build -t pyxplot:0.10.1 .
 #
 # To run the script <myscript.ppl>, which is in the current directory:
 #
-#     docker run --rm -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.0 pyxplot myscript.ppl
+#     docker run --rm -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.1 pyxplot myscript.ppl
 
 FROM ubuntu:26.04
 

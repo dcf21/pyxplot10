@@ -1,5 +1,5 @@
                         _       _      PYXPLOT
- _ __  _   ___  ___ __ | | ___ | |_    Version 0.10.0
+ _ __  _   ___  ___ __ | | ___ | |_    Version 0.10.1
 | '_ \| | | \ \/ / '_ \| |/ _ \| __|   01/01/2027
 | |_) | |_| |>  <| |_) | | (_) | |_ 
 | .__/ \__, /_/\_\ .__/|_|\___/ \__|   Copyright (C) 2006-2027 Dominic Ford
@@ -187,7 +187,7 @@ contact your system administrator.
 
 * Unpack the distributed .tar.gz:
 
-tar xvfz pyxplot_0.10.0.tar.gz
+tar xvfz pyxplot_0.10.1.tar.gz
 cd pyxplot
 
 * Run the installation script:
@@ -223,14 +223,14 @@ If you would rather not install the software listed above, the file Dockerfile
 builds a Docker container with Pyxplot and everything it needs already
 installed. In the directory where you unpacked Pyxplot, type:
 
-docker build -t pyxplot:0.10.0 .
+docker build -t pyxplot:0.10.1 .
 
 This downloads around 400 MB of software, and the finished container takes up
 around 1.6 GB of disk space.
 
 To run a script, change to the directory which contains it, and type:
 
-docker run --rm -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.0 pyxplot myscript.ppl
+docker run --rm -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.1 pyxplot myscript.ppl
 
 Pyxplot sees the current directory as /data, and runs there. Plots are saved
 alongside the script and belong to you, but scripts cannot use files which are
@@ -238,14 +238,14 @@ outside this directory.
 
 To use Pyxplot interactively, type:
 
-docker run --rm -it -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.0
+docker run --rm -it -v "$PWD":/data --user $(id -u):$(id -g) pyxplot:0.10.1
 
 The container cannot display plots on the screen, so they must be saved to
 files, e.g. by typing "set terminal png" and "set output 'myplot.png'".
 
 To run Pyxplot's automated tests in the container, type:
 
-docker run --rm --init -w /pyxplot pyxplot:0.10.0 make test
+docker run --rm --init -w /pyxplot pyxplot:0.10.1 make test
 
 
 4. FURTHER INFORMATION

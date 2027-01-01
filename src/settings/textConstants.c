@@ -48,7 +48,7 @@ char ppltxt_show[LSTR_LENGTH];
 //! command-line help text and the startup banner
 
 void ppltxt_init() {
-    // The version string, e.g. "Pyxplot 0.10.0"
+    // The version string, e.g. "Pyxplot 0.10.1"
     ppl_snprintfTrunc(ppltxt_version, sizeof(ppltxt_version), "Pyxplot %s", VERSION);
 
     // The text shown by "pyxplot --help"
